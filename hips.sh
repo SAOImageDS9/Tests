@@ -11,7 +11,9 @@
 # hipsstress and hipsexit also need openssl, for a throwaway certificate
 # for the local https server; hipsexit uses Guard Malloc when there is one.
 # Needs the hpxtest conda env (numpy, astropy, healpy, reproject, PIL;
-# set PY to another python if it lives elsewhere). Most suites read the
+# set PY to another python if it lives elsewhere). Each suite is checked
+# only for the packages it imports, so a python without, say, reproject
+# (which needs scipy) still runs all but hipsref. Most suites read the
 # sample HiPS in Tests/hipsdata/ (hipsdata/samples.md); a suite whose
 # needs aren't there is reported SKIPPED and doesn't fail the run.
 
@@ -34,21 +36,32 @@ SUITES="hipscmd hipsload hipsbackup hipsdialog hipsview hipsmoc hipsprov
 [ $# -gt 0 ] && SUITES="$*"
 PY=${PY:-$HOME/miniforge/envs/hpxtest/bin/python}
 export PY
-# what a suite needs that isn't in the tree: the python packages (all
-# but two), openssl (two), and the sample HiPS in Tests/hipsdata/
+# what a suite needs that isn't in the tree: the python packages it
+# imports (most), openssl (two), and the sample HiPS in Tests/hipsdata/
 # (most; partial copies of the HiPS in hipsdata/samples.md). A suite
 # missing any is skipped, not failed, so all.sh runs elsewhere.
-if "$PY" -I -c 'import numpy, astropy, healpy, reproject, PIL' 2>/dev/null; then
-    havepy=1
-else
-    havepy=0
-fi
+missing=""
+for m in numpy astropy healpy reproject PIL; do
+    "$PY" -I -c "import $m" 2>/dev/null || missing="$missing $m"
+done
+# the packages a suite imports, in its inline python or in the
+# Tests/hips/*.py helpers it runs ($H/foo.py)
+pkgs() {
+    cat $1 $(grep -o '\$H/[A-Za-z0-9_]*\.py' $1 | sort -u |
+             sed 's|^\$H|Tests/hips|') |
+        grep -o -E '\b(import|from) +(numpy|astropy|healpy|reproject|PIL)\b' |
+        awk '{print $2}' | sort -u
+}
 bad=0
 for s in $SUITES; do
     f=Tests/hips/$s.sh
     why=""
-    if [ $havepy = 0 ] && grep -q '"\$PY"' $f; then
-        why="no python with numpy, astropy, healpy, reproject, PIL (set PY)"
+    lack=""
+    for m in $(pkgs $f); do
+        case " $missing " in *" $m "*) lack="$lack $m" ;; esac
+    done
+    if [ -n "$lack" ]; then
+        why="no python with$lack (set PY)"
     elif grep -q openssl $f && ! command -v openssl >/dev/null; then
         why="no openssl"
     else
