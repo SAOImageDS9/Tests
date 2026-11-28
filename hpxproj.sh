@@ -772,19 +772,19 @@ xpaset -p DS9Test quit
 
 if [ -x "${HPXPY}" ] && "${HPXPY}" -c 'import numpy, astropy, healpy, reproject' 2>/dev/null; then
     echo " compare with reproject_from_healpix"
-    "${HPXPY}" -I hpxproj/compare.py ${wmap} galactic ${tmp}/wmap_*.fits || fail=1
-    "${HPXPY}" -I hpxproj/compare.py ${partial} header ${tmp}/partial_AIT.fits || fail=1
-    "${HPXPY}" -I hpxproj/compare.py ${moc} header ${tmp}/moc_MOL.fits \
+    "${HPXPY}" hpxproj/compare.py ${wmap} galactic ${tmp}/wmap_*.fits || fail=1
+    "${HPXPY}" hpxproj/compare.py ${partial} header ${tmp}/partial_AIT.fits || fail=1
+    "${HPXPY}" hpxproj/compare.py ${moc} header ${tmp}/moc_MOL.fits \
 	${tmp}/moc_TANpole.fits ${tmp}/moc_ARCcap.fits ${tmp}/moc_ARCzoom.fits || fail=1
     for f in ${fixtures}/ring64_gal ${fixtures}/ring64_equ \
 	     ${fixtures}/ring64_ecl ${fixtures}/ring64_unk ${fixtures}/nested64_gal
     do
 	b=`basename $f`
-	"${HPXPY}" -I hpxproj/compare.py ${f}.fits header \
+	"${HPXPY}" hpxproj/compare.py ${f}.fits header \
 	    ${tmp}/fix_${b}_AIT.fits ${tmp}/fix_${b}_MOL.fits || fail=1
     done
     echo " projection boundary"
-    "${HPXPY}" -I hpxproj/boundary.py ${tmp}/wmap_AIT.fits ${tmp}/wmap_MOL.fits ${tmp}/wmap_CAR.fits ${tmp}/wmap_SFL.fits ${tmp}/wmap_PAR.fits ${tmp}/wmap_CEA.fits ${tmp}/moc_MOL.fits \
+    "${HPXPY}" hpxproj/boundary.py ${tmp}/wmap_AIT.fits ${tmp}/wmap_MOL.fits ${tmp}/wmap_CAR.fits ${tmp}/wmap_SFL.fits ${tmp}/wmap_PAR.fits ${tmp}/wmap_CEA.fits ${tmp}/moc_MOL.fits \
 	${tmp}/fix_*.fits || fail=1
 else
     echo " numeric checks SKIPPED: no python with numpy/astropy/healpy/reproject at ${HPXPY}"

@@ -9,11 +9,20 @@
 T=HiPSID
 . Tests/hips/lib.sh
 CACHE=~/.$T/hips
+# $CACHE is the ds9 cache: read here (grep, find, rm) and also
+# compared against the path ds9 reports. A native Windows build
+# prints C:/..., while the shell form is /cygdrive/c/... -- the same
+# directory under two names, so the comparison failed. cygpath -m
+# gives the one form both ds9 and the shell understand; where there
+# is no cygpath the two already share a namespace.
+if command -v cygpath > /dev/null 2>&1; then
+    CACHE=$(cygpath -m "$CACHE")
+fi
 # wait until dialog w is up and waiting (DialogWait grabs it)
 
 mkdir -p $W/www
-"$PY" -I $H/mksynth.py $W/www >/dev/null
-"$PY" -I $H/mkcube.py $W/www >/dev/null
+"$PY" $H/mksynth.py $W/www >/dev/null
+"$PY" $H/mkcube.py $W/www >/dev/null
 cat > $W/www/registry.txt <<'REG'
 ID                   = TEST/P/synth
 obs_title            = Synthetic float survey
@@ -61,38 +70,38 @@ check "  a relative directory that exists is a directory" \
 echo "2. xpaget hips list"
 mark
 check "image and cube HiPS with a URL, by ID" \
-    "$($X/xpaget $T hips list | cut -f1 | tr '\n' ' ')" "TEST/P/cube test/P/Lower TEST/P/synth "
-check "  the title after a tab" "$($X/xpaget $T hips list synth)" "$(printf 'TEST/P/synth\tSynthetic float survey')"
+    "$(xpaget $T hips list | cut -f1 | tr '\n' ' ')" "TEST/P/cube test/P/Lower TEST/P/synth "
+check "  the title after a tab" "$(xpaget $T hips list synth)" "$(printf 'TEST/P/synth\tSynthetic float survey')"
 check "  two queries (image, cube), fields only" "$(reqs 'MocServer/query?')/$(reqs 'dataproduct_type=image&hips_service_url=\*&get=record&fields=ID,obs_title,dataproduct_type,hips_service_url')" "2/1"
 check "  cached in mocserver.txt" "$(grep -c '^ID = ' $CACHE/mocserver.txt)" "3"
 mark
-check "a word matches ID or title, any case" "$($X/xpaget $T hips list INTEGER | cut -f1)" "test/P/Lower"
-check "a glob" "$($X/xpaget $T hips list 'TEST/P/c*' | cut -f1)" "TEST/P/cube"
-check "nothing matches" "$($X/xpaget $T hips list nosuch)" ""
+check "a word matches ID or title, any case" "$(xpaget $T hips list INTEGER | cut -f1)" "test/P/Lower"
+check "a glob" "$(xpaget $T hips list 'TEST/P/c*' | cut -f1)" "TEST/P/cube"
+check "nothing matches" "$(xpaget $T hips list nosuch)" ""
 check "  from the cache, no query" "$(reqs)" "0"
-$X/xpaget $T hips list update >/dev/null
+xpaget $T hips list update >/dev/null
 check "update queries again" "$(reqs 'MocServer/query?')" "2"
 touch -t 202001010000 $CACHE/mocserver.txt
 mark
-$X/xpaget $T hips list >/dev/null
+xpaget $T hips list >/dev/null
 check "a list older than a day is fetched again" "$(reqs 'MocServer/query?')" "2"
 
 echo "3. loading by ID"
 mark
-$X/xpaset -p $T hips TEST/P/synth
+xpaset -p $T hips TEST/P/synth
 check "loaded (order 1's reduced Allsky)" "$(size)" "80 80"
-check "xpaget hips: its URL" "$($X/xpaget $T hips)" "$U/synth_f32"
+check "xpaget hips: its URL" "$(xpaget $T hips)" "$U/synth_f32"
 check "  resolved from the list, no query" "$(reqs MocServer)" "0"
 check "in Open Recent as the URL" "$(tcl 'lindex $irecent(list) 0')" "hips $U/synth_f32"
-$X/xpaset -p $T hips "ivo://TEST/P/synth[norder=0]"
-check "ivo:// and options" "$($X/xpaget $T hips)/$(size)" "$U/synth_f32[norder=0]/80 80"
-$X/xpaset -p $T hips test/p/lower
-check "another case, trailing / dropped" "$($X/xpaget $T hips)" "$U/synth_i16"
-$X/xpaset -p $T hips new TEST/P/cube
-check "hips new, a cube" "$($X/xpaget $T frame)/$(tcl 'HiPSFrameName $current(frame)')" "2/$U/cube"
+xpaset -p $T hips "ivo://TEST/P/synth[norder=0]"
+check "ivo:// and options" "$(xpaget $T hips)/$(size)" "$U/synth_f32[norder=0]/80 80"
+xpaset -p $T hips test/p/lower
+check "another case, trailing / dropped" "$(xpaget $T hips)" "$U/synth_i16"
+xpaset -p $T hips new TEST/P/cube
+check "hips new, a cube" "$(xpaget $T frame)/$(tcl 'HiPSFrameName $current(frame)')" "2/$U/cube"
 check "  the Cube dialog" "$(tcl 'winfo exists $icube(top)')" "1"
-$X/xpaset -p $T frame delete all
-$X/xpaset -p $T frame new
+xpaset -p $T frame delete all
+xpaset -p $T frame new
 
 # a HiPS registered after the list was fetched: one query by ID, then
 # remembered for the session
@@ -104,37 +113,37 @@ dataproduct_type     = image
 hips_service_url     = {URL}/synth_i32
 REG
 mark
-$X/xpaset -p $T hips TEST/P/new
-check "not in the list: asked by ID" "$(grep -c 'MocServer/query?ID=TEST/P/new&get=record' $W/log)/$($X/xpaget $T hips)" "1/$U/synth_i32"
+xpaset -p $T hips TEST/P/new
+check "not in the list: asked by ID" "$(grep -c 'MocServer/query?ID=TEST/P/new&get=record' $W/log)/$(xpaget $T hips)" "1/$U/synth_i32"
 mark
-$X/xpaset -p $T hips TEST/P/new
+xpaset -p $T hips TEST/P/new
 check "  then remembered" "$(reqs MocServer)" "0"
 check "  the query's file is removed" "$(ls $CACHE/mocserver-id.txt 2>/dev/null)" ""
 
 echo "4. errors"
 tcl 'set ::errs {}' >/dev/null
-$X/xpaset -p $T hips TEST/P/none 2>/dev/null
+xpaset -p $T hips TEST/P/none 2>/dev/null
 check "an unknown ID" "$(lasterr)" "Unable to load HiPS TEST/P/none: no HiPS with the ID TEST/P/none"
-$X/xpaset -p $T hips TEST/P/nourl 2>/dev/null
+xpaset -p $T hips TEST/P/nourl 2>/dev/null
 check "registered without a URL" "$(lasterr)" "Unable to load HiPS TEST/P/nourl: no HiPS with the ID TEST/P/nourl"
-$X/xpaset -p $T hips TEST/C/table 2>/dev/null
+xpaset -p $T hips TEST/C/table 2>/dev/null
 check "a catalogue: resolved, then refused" "$(lasterr)" "Unable to load HiPS $U/table: can't read $U/table/properties (not found)"
 tcl "set phpxopen(mocserver) {$U/down/MocServer/query}" >/dev/null
-$X/xpaset -p $T hips TEST/P/other 2>/dev/null
+xpaset -p $T hips TEST/P/other 2>/dev/null
 check "the MocServer down" "$(lasterr)" "Unable to load HiPS TEST/P/other: can't query $U/down/MocServer/query (HTTP 503)"
 tcl 'set ::errs {}' >/dev/null
 mark
-check "  a stale list still lists (from before TEST/P/new)" "$($X/xpaget $T hips list update | cut -f1 | tr '\n' ' ')" "TEST/P/cube test/P/Lower TEST/P/synth "
+check "  a stale list still lists (from before TEST/P/new)" "$(xpaget $T hips list update | cut -f1 | tr '\n' ' ')" "TEST/P/cube test/P/Lower TEST/P/synth "
 check "  and no error" "$(tcl 'set ::errs')" ""
 
 echo "5. the next MocServer when one is down"
 tcl "set phpxopen(mocserver) {$U/down/MocServer/query $U/MocServer/query}" >/dev/null
 mark
-$X/xpaget $T hips list update >/dev/null
+xpaget $T hips list update >/dev/null
 check "503 then 200, for each query" "$(cut -d' ' -f1 $W/log | tr '\n' ' ')" "503 200 503 200 "
 rm -f $CACHE/mocserver.txt
 tcl "set phpxopen(mocserver) {$U/down/MocServer/query}" >/dev/null
-r=$($X/xpaget $T hips list 2>&1)
+r=$(xpaget $T hips list 2>&1)
 check "no list at all: an error" "$(lasterr)" "HiPS list: can't query $U/down/MocServer/query (HTTP 503)"
 tcl "set phpxopen(mocserver) $U/MocServer/query" >/dev/null
 tcl 'set ::errs {}' >/dev/null
@@ -146,13 +155,13 @@ opened .hipsopen
 check "the Open HiPS dialog, for its URL" "$(tcl '.hipsopen.file.dir cget -text')" "$U/cube"
 tcl 'set hpxed(order) 1; HiPSOpenOrderChanged; HiPSOpenOK' >/dev/null
 # the load runs in the background
-for i in $(seq 1 40); do [ "$(tcl 'set ::done')" = 1 ] && [ "$($X/xpaget $T hips)" = "$U/cube[norder=1]" ] && break; nap; done
-check "  loaded" "$($X/xpaget $T hips)" "$U/cube[norder=1]"
+for i in $(seq 1 40); do [ "$(tcl 'set ::done')" = 1 ] && [ "$(xpaget $T hips)" = "$U/cube[norder=1]" ] && break; nap; done
+check "  loaded" "$(xpaget $T hips)" "$U/cube[norder=1]"
 tcl "rename EntryDialog {}; rename EntryDialogOrig EntryDialog" >/dev/null
 
 echo "7. File > Open as > HiPS: the HiPS window"
 # mlabels <menu>: its entries' labels (not tearoffs or separators)
-echo 'proc ::mlabels {m} {set r {}; for {set i 0} {$i <= [$m index end]} {incr i} {if {[$m type $i] ni {tearoff separator}} {lappend r [$m entrycget $i -label]}}; return $r}' | $X/xpaset $T tcl
+echo 'proc ::mlabels {m} {set r {}; for {set i 0} {$i <= [$m index end]} {incr i} {if {[$m type $i] ni {tearoff separator}} {lappend r [$m entrycget $i -label]}}; return $r}' | xpaset $T tcl
 check "File menu: no HiPS entries of its own" "$(tcl 'llength [lsearch -all [mlabels $ds9(mb).file] *HiPS*]')" "0"
 check "  Open as > HiPS..." "$(tcl 'set m $ds9(mb).file.open; list [$m entrycget end -label] [$m entrycget end -command]')" "HiPS... HiPSDialog"
 tcl 'HiPSDialog' >/dev/null
@@ -177,8 +186,8 @@ opened .hipsopen
 check "Open: the Open HiPS dialog for its URL" "$(tcl '.hipsopen.file.dir cget -text')" "$U/synth_i16"
 tcl 'HiPSOpenOK' >/dev/null
 # the load runs in the background
-for i in $(seq 1 40); do [ "$(tcl 'set ::done')" = 1 ] && [ "$($X/xpaget $T hips)" = "$U/synth_i16" ] && break; nap; done
-check "  loaded" "$($X/xpaget $T hips)" "$U/synth_i16"
+for i in $(seq 1 40); do [ "$(tcl 'set ::done')" = 1 ] && [ "$(xpaget $T hips)" = "$U/synth_i16" ] && break; nap; done
+check "  loaded" "$(xpaget $T hips)" "$U/synth_i16"
 check "  the window stays open" "$(tcl 'winfo exists .hips')" "1"
 tcl '.hipsmb.file invoke Close' >/dev/null
 check "File > Close" "$(tcl 'winfo exists .hips')/$(tcl 'winfo exists .hipsmb')" "0/0"
@@ -193,8 +202,8 @@ tcl 'after idle {.hipsmb.file invoke {Open URL...}; set ::done 1}; set ::done 0'
 opened .hipsopen
 check "  File > Open URL...: the Open HiPS dialog" "$(tcl '.hipsopen.file.dir cget -text')" "$U/synth_f32"
 tcl 'set hpxed(order) 0; HiPSOpenOrderChanged; HiPSOpenOK' >/dev/null
-for i in $(seq 1 40); do [ "$(tcl 'set ::done')" = 1 ] && [ "$($X/xpaget $T hips)" = "$U/synth_f32[norder=0]" ] && break; nap; done
-check "  loaded" "$($X/xpaget $T hips)" "$U/synth_f32[norder=0]"
+for i in $(seq 1 40); do [ "$(tcl 'set ::done')" = 1 ] && [ "$(xpaget $T hips)" = "$U/synth_f32[norder=0]" ] && break; nap; done
+check "  loaded" "$(xpaget $T hips)" "$U/synth_f32[norder=0]"
 # Cache > Clear keeps the HiPS shown (synth_f32, just loaded)
 n0=$(tcl 'llength [HiPSCacheList]')
 check "Cache > Clear" "$(tcl '.hipsmb.cache invoke Clear; set hipslist(status)' | sed 's/: [0-9.]* MB/: N MB/')" "HiPS cache cleared: N MB, 1 kept (shown or loading)"
@@ -212,6 +221,6 @@ check "  the list asked for meanwhile: 4 HiPS" "$(tcl 'set ::nested')" "4"
 check "  the properties are the HiPS's" "$(sed -n 's/^obs_title *= *//p' $CACHE/127.0.0.1_$(cat $W/port)/crawl/synth_f32/properties)" "$(sed -n 's/^obs_title *= *//p' $W/www/synth_f32/properties)"
 
 check "no errors" "$(tcl 'set ::errs')" ""
-$X/xpaset -p $T exit
-for i in $(seq 1 20); do [ "$($X/xpaaccess -n $T)" = 0 ] && break; nap; done
+xpaset -p $T exit
+for i in $(seq 1 20); do [ "$(xpaaccess -n $T)" = 0 ] && break; nap; done
 finish

@@ -18,16 +18,16 @@ TILE=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS/Norder3/Dir0/
 
 # --- test files ---
 mkdir -p $W/pad $W/out
-"$PY" -I $H/mkpad.py $W/pad $TILE $(getconf PAGESIZE) >/dev/null
-"$PY" -I $H/mkext.py $W/pad >/dev/null
+"$PY" $H/mkpad.py $W/pad $TILE $(getconf PAGESIZE) >/dev/null
+"$PY" $H/mkext.py $W/pad >/dev/null
 # a file missing data bytes, not just its padding
 head -c $((2880+1048576-40000)) $W/pad/f512_nopad.fits > $W/pad/trunc.fits
 
 start() {
   T=HiPSPad$$_$RANDOM; rm -rf ~/$T.auto ~/$T.auto.dir
-  PATH="$X:$PATH" $X/ds9 -title $T >/dev/null 2>&1 & pid=$!; DS9PID=$pid
-  for i in $(seq 1 40); do [ "$($X/xpaaccess -n $T)" -ge 1 ] && break; nap; done
-  echo "source $H/padtest.tcl" | $X/xpaset $T tcl
+  PATH="$X:$PATH" ds9 -title $T >/dev/null 2>&1 & pid=$!; DS9PID=$pid
+  for i in $(seq 1 40); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
+  echo "source $TOP/Tests/hips/padtest.tcl" | xpaset $T tcl
 }
 alive() { kill -0 $pid 2>/dev/null; }
 died() { wait $pid 2>/dev/null; rm -rf ~/$T.auto ~/$T.auto.dir; start; }
@@ -37,13 +37,13 @@ echo "primary images: every file x every load method, saved and compared"
 LOG=$W/padtest.log
 for f in fermi_pad fermi_nopad i16_pad i16_nopad f512_pad f512_nopad page_pad page_nopad; do
   for m in mmapincr mmap alloc allocgz channel var; do
-    echo "padtest {$W/pad/$f.fits} $m {$W/out/${f}_$m.fits} {$LOG}" | $X/xpaset $T tcl >/dev/null 2>&1
+    echo "padtest {$W/pad/$f.fits} $m {$W/out/${f}_$m.fits} {$LOG}" | xpaset $T tcl >/dev/null 2>&1
     if ! alive; then bad "$f $m: ds9 died"; died; continue; fi
     l=$(grep "^$f.fits $m " $LOG | tail -1)
     case "$l" in *"rc=0 has=1 "*) ok "$f $m";; *) bad "$f $m: $l";; esac
   done
 done
-r=$("$PY" -I $H/padcmp.py $W | grep "images compared")
+r=$("$PY" $H/padcmp.py $W | grep "images compared")
 case "$r" in "48 saved images compared, 0 mismatches") ok "$r";; *) bad "$r";; esac
 
 echo "extensions and truncated files: load, read every pixel, render"
@@ -57,11 +57,11 @@ one() {
     *) cmd="\$current(frame) load fits $pre {$W/pad/$spec} $m";;
   esac
   rm -f $W/res.txt
-  echo "\$current(frame) clear" | $X/xpaset $T tcl >/dev/null 2>&1
-  echo "$cmd" | $X/xpaset $T tcl >/dev/null 2>&1
+  echo "\$current(frame) clear" | xpaset $T tcl >/dev/null 2>&1
+  echo "$cmd" | xpaset $T tcl >/dev/null 2>&1
   # the clip scan reads every pixel, so a bad mapping faults now
-  echo "set f [open $W/res.txt w]; puts \$f \"[\$current(frame) has fits] [\$current(frame) get clip]\"; close \$f" | $X/xpaset $T tcl >/dev/null 2>&1
-  $X/xpaset -p $T saveimage png $W/res.png >/dev/null 2>&1
+  echo "set f [open $W/res.txt w]; puts \$f \"[\$current(frame) has fits] [\$current(frame) get clip]\"; close \$f" | xpaset $T tcl >/dev/null 2>&1
+  xpaset -p $T saveimage png $W/res.png >/dev/null 2>&1
   nap
   if ! alive; then bad "$spec $m $4: ds9 died"; died; return; fi
   local has=$(cut -d' ' -f1 $W/res.txt 2>/dev/null)
@@ -81,6 +81,6 @@ for m in mmapincr mmap alloc; do
   done
 done
 
-$X/xpaset -p $T exit
+xpaset -p $T exit
 for i in $(seq 1 40); do alive || break; nap; done
 finish

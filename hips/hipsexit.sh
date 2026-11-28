@@ -25,17 +25,17 @@ GM=/usr/lib/libgmalloc.dylib
 
 for run in $(seq 1 $RUNS); do
   T=HiPSExit$$_$run; rm -rf ~/$T.auto ~/$T.auto.dir ~/.$T
-  env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" $X/ds9 -title $T >$W/ds9.$run.out 2>&1 &
+  env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" ds9 -title $T >$W/ds9.$run.out 2>&1 &
   PID=$!; DS9PID=$PID
-  for i in $(seq 1 200); do [ "$($X/xpaaccess -n $T)" -ge 1 ] && break; nap; done
+  for i in $(seq 1 200); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
   # deep tiles come in the background, 0.2 s each (/slow/); exit while they do
-  $X/xpaset -p $T hips "$U/slow/f[norder=1,proj=tan,lon0=$((run*40)),lat0=20,fov=20]"
+  xpaset -p $T hips "$U/slow/f[norder=1,proj=tan,lon0=$((run*40)),lat0=20,fov=20]"
   : > $W/log
-  $X/xpaset -p $T zoom to 8
+  xpaset -p $T zoom to 8
   nap; nap
   inflight=$(wc -l < $W/log | tr -d ' ')
-  [ -n "$OLD" ] && echo "proc HiPSWorkersStop {} {}" | $X/xpaset $T tcl
-  t0=$(date +%s); $X/xpaset -p $T exit
+  [ -n "$OLD" ] && echo "proc HiPSWorkersStop {} {}" | xpaset $T tcl
+  t0=$(date +%s); xpaset -p $T exit
   for i in $(seq 1 100); do kill -0 $PID 2>/dev/null || break; nap; done
   dt=$(( $(date +%s) - t0 ))
   if kill -0 $PID 2>/dev/null; then bad "run $run: still running ${dt} s after exit"; kill -9 $PID

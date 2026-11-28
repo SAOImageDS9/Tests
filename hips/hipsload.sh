@@ -16,24 +16,24 @@ DSS=$TOP/Tests/hipsdata/DSS2_red
 ABELL=$TOP/Tests/hipsdata/Abell1763_irac1
 
 # --- references (independent of ds9's reader) ---
-for k in 0 1 2 3; do "$PY" -I $H/mkref.py $FERMI $k $W/fermi_o$k.fits >/dev/null; done
-for k in 0 1 2; do "$PY" -I $H/mkref.py $ABELL $k $W/abell_o$k.fits >/dev/null; done
-"$PY" -I $H/mksynth.py $W >/dev/null
+for k in 0 1 2 3; do "$PY" $H/mkref.py $FERMI $k $W/fermi_o$k.fits >/dev/null; done
+for k in 0 1 2; do "$PY" $H/mkref.py $ABELL $k $W/abell_o$k.fits >/dev/null; done
+"$PY" $H/mksynth.py $W >/dev/null
 SYNTH="u8 i16 i32 i64 f32 f64"
 for t in $SYNTH; do
-  for k in 0 1; do "$PY" -I $H/mkref.py $W/synth_$t $k $W/synth_${t}_o$k.fits >/dev/null; done
+  for k in 0 1; do "$PY" $H/mkref.py $W/synth_$t $k $W/synth_${t}_o$k.fits >/dev/null; done
 done
-"$PY" -I $H/mkref.py $W/synth_reduced 1 $W/synth_reduced_o1.fits allsky >/dev/null
+"$PY" $H/mkref.py $W/synth_reduced 1 $W/synth_reduced_o1.fits allsky >/dev/null
 
 # --- ds9 ---
 start
-echo "source $H/hipsload.tcl" | $X/xpaset $T tcl
+echo "source $TOP/Tests/hips/hipsload.tcl" | xpaset $T tcl
 
 # compare <name> <hips spec> <reference spec>
 compare() {
-  echo "hipsload {$2} $W/a.txt; savefr $W/a.fits" | $X/xpaset $T tcl >/dev/null 2>&1
-  echo "refload {$3} $W/b.txt; savefr $W/b.fits" | $X/xpaset $T tcl >/dev/null 2>&1
-  r=$("$PY" -I - "$W/a.fits" "$W/b.fits" <<'EOF'
+  echo "hipsload {$2} $W/a.txt; savefr $W/a.fits" | xpaset $T tcl >/dev/null 2>&1
+  echo "refload {$3} $W/b.txt; savefr $W/b.fits" | xpaset $T tcl >/dev/null 2>&1
+  r=$("$PY" - "$W/a.fits" "$W/b.fits" <<'EOF'
 import sys, numpy as np, warnings
 from astropy.io import fits
 warnings.simplefilter("ignore")
@@ -53,7 +53,7 @@ EOF
 
 # expect_error <name> <hips spec> <message fragment>
 expect_error() {
-  echo "hipsload {$2} $W/a.txt" | $X/xpaset $T tcl >/dev/null 2>&1
+  echo "hipsload {$2} $W/a.txt" | xpaset $T tcl >/dev/null 2>&1
   if grep -q "rc=1.*$3" $W/a.txt; then ok "$1: $(sed 's/.*rc=1 //' $W/a.txt | head -c 90)"
   else bad "$1: expected '$3', got $(cat $W/a.txt)"; fi
 }
@@ -113,8 +113,8 @@ if [ $dt -le 5 ]; then ok "  at once (${dt}s)"; else bad "  took ${dt}s"; fi
 # counting its tiles
 mkdir -p $W/deep/Norder12/Dir0
 cp $W/deep/Norder1/Dir0/Npix0.fits $W/deep/Norder12/Dir0/Npix0.fits
-echo "set f [open $W/o.txt w]; puts \$f [HiPSOpenOrderLabel [lindex [HiPSOpenOrders $W/deep 16] 0]]; close \$f" | $X/xpaset $T tcl
+echo "set f [open $W/o.txt w]; puts \$f [HiPSOpenOrderLabel [lindex [HiPSOpenOrders $W/deep 16] 0]]; close \$f" | xpaset $T tcl
 check "dialog: a deep local order" "$(tr -d '\r' < $W/o.txt)" "Order 12: NSIDE 65536, tiles, 196608 MB (too large)"
 
-$X/xpaset -p $T exit
+xpaset -p $T exit
 finish

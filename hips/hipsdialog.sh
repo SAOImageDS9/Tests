@@ -17,12 +17,12 @@ FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 
 # run Tcl in ds9 (at global level) and print its result
 
-"$PY" -I $H/mksynth.py $W >/dev/null
+"$PY" $H/mksynth.py $W >/dev/null
 
 start
 
 # stubs: errors are collected, the directory chooser returns ::pick
-cat <<EOF | $X/xpaset $T tcl
+cat <<EOF | xpaset $T tcl
 set ::errs {}
 proc Error {m} {lappend ::errs \$m}
 proc tk_chooseDirectory {args} {return \$::pick}
@@ -63,7 +63,7 @@ probe() {
     echo "$rr" | while read k n src extra; do
 	[ -z "$k" ] && continue
 	if [ "$k" = auto ]; then
-	    $X/xpaset -p $T frame clear
+	    xpaset -p $T frame clear
 	    tcl "ImportHiPSFile {$dir}" >/dev/null
 	    got=$(size)
 	    if [ -z "$n" ]; then
@@ -74,7 +74,7 @@ probe() {
 	    fi
 	    tcl 'set ::errs {}' >/dev/null
 	elif [ -n "$src" ] && [ "$n" -le 2048 ]; then
-	    $X/xpaset -p $T frame clear
+	    xpaset -p $T frame clear
 	    tcl "ImportHiPSFile {${dir}[norder=$k]}" >/dev/null
 	    check "$name order $k ($src)" "$(size)" "$((5*n)) $((5*n))"
 	fi
@@ -138,8 +138,8 @@ check "not a HiPS" "$(tcl 'lindex $::errs 0')" \
 tcl 'set ::errs {}' >/dev/null
 
 echo "4. File > Open HiPS... from an RGB frame"
-$X/xpaset -p $T frame delete all
-$X/xpaset -p $T frame new rgb
+xpaset -p $T frame delete all
+xpaset -p $T frame new rgb
 tcl "set ::pick {$FERMI/Norder2}" >/dev/null
 tcl 'after idle {OpenHiPSDialog; set ::done 1}; set ::done 0' >/dev/null
 for i in $(seq 1 20); do [ "$(tcl 'winfo exists .hipsopen')" = 1 ] && break; nap; done
@@ -147,10 +147,10 @@ tcl 'set hpxed(order) 1; HiPSOpenOrderChanged; HiPSOpenOK' >/dev/null
 for i in $(seq 1 40); do [ "$(tcl 'set ::done')" = 1 ] && break; nap; done
 check "a Norder directory picks its HiPS; new plain frame" "$(tcl '$current(frame) get type')" "base"
 check "loaded order 1" "$(size)" "640 640"
-check "xpaget hips" "$($X/xpaget $T hips)" "${FERMI}[norder=1]"
+check "xpaget hips" "$(xpaget $T hips)" "${FERMI}[norder=1]"
 check "in Open Recent" "$(tcl 'lindex $irecent(list) 0')" "hips {${FERMI}[norder=1]}"
 check "next chooser starts beside the HiPS" "$(tcl 'set hipsopen(dir)')" "$(dirname $FERMI)"
 check "no errors" "$(tcl 'set ::errs')" ""
 
-$X/xpaset -p $T exit
+xpaset -p $T exit
 finish

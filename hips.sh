@@ -42,7 +42,7 @@ export PY
 # missing any is skipped, not failed, so all.sh runs elsewhere.
 missing=""
 for m in numpy astropy healpy reproject PIL; do
-    "$PY" -I -c "import $m" 2>/dev/null || missing="$missing $m"
+    "$PY" -c "import $m" 2>/dev/null || missing="$missing $m"
 done
 # the packages a suite imports, in its inline python or in the
 # Tests/hips/*.py helpers it runs ($H/foo.py)
