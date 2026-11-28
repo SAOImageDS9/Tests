@@ -33,10 +33,25 @@ alive() { kill -0 $pid 2>/dev/null; }
 died() { wait $pid 2>/dev/null; rm -rf ~/$T.auto ~/$T.auto.dir; start; }
 
 start
+
+# ds9 maps mmap and mmapincr to allocgz on Windows before the frame
+# ever sees them (ds9/library/load.tcl, "restrict load type for
+# windows"), because fitsy FitsMMap and FitsMMapIncr are empty stubs
+# under __WIN32. These checks ask the frame for a method directly, so
+# there they would test a combination ds9 itself never produces -- and
+# the stub answers rc=1 with an empty message. Drop them on win32.
+PADFILES="fermi_pad fermi_nopad i16_pad i16_nopad f512_pad f512_nopad page_pad page_nopad"
+MAPPED="mmapincr mmap"
+if [ "$(tcl 'set ds9(wm)')" = win32 ]; then
+    MAPPED=""
+    echo "  (win32: skipping mmapincr and mmap, which load.tcl maps to allocgz)"
+fi
+PRIMARY="$MAPPED alloc allocgz channel var"
+EXTRA="$MAPPED alloc"
 echo "primary images: every file x every load method, saved and compared"
 LOG=$W/padtest.log
-for f in fermi_pad fermi_nopad i16_pad i16_nopad f512_pad f512_nopad page_pad page_nopad; do
-  for m in mmapincr mmap alloc allocgz channel var; do
+for f in $PADFILES; do
+  for m in $PRIMARY; do
     echo "padtest {$W/pad/$f.fits} $m {$W/out/${f}_$m.fits} {$LOG}" | xpaset $T tcl >/dev/null 2>&1
     if ! alive; then bad "$f $m: ds9 died"; died; continue; fi
     l=$(grep "^$f.fits $m " $LOG | tail -1)
@@ -44,7 +59,9 @@ for f in fermi_pad fermi_nopad i16_pad i16_nopad f512_pad f512_nopad page_pad pa
   done
 done
 r=$("$PY" $H/padcmp.py $W | grep "images compared")
-case "$r" in "48 saved images compared, 0 mismatches") ok "$r";; *) bad "$r";; esac
+# one saved image per file per method, however many methods ran here
+want=$(( $(echo $PADFILES | wc -w) * $(echo $PRIMARY | wc -w) ))
+case "$r" in "$want saved images compared, 0 mismatches") ok "$r";; *) bad "$r (want $want)";; esac
 
 echo "extensions and truncated files: load, read every pixel, render"
 # one <spec> <method> <want has> [mosaic]
@@ -68,7 +85,7 @@ one() {
   if [ "$has" = "$want" ]; then ok "$spec $m $4: has fits $has"
   else bad "$spec $m $4: has fits '$has', want $want"; fi
 }
-for m in mmapincr mmap alloc; do
+for m in $EXTRA; do
   # former crashes: must fail cleanly
   for s in 'page_nopad.fits[1]' 'page_nopad.fits[FOO]' 'fermi_nopad.fits[1]' trunc.fits; do one "$s" $m 0; done
   # controls

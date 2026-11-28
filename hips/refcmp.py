@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Compare a projected HiPS image saved by ds9 with an independent one.
 
-usage: python -I refcmp.py <ds9 image.fits> <reference map.fits> [ring]
+usage: python refcmp.py <ds9 image.fits> <reference map.fits> [ring]
 
 <reference map.fits> is the NESTED HEALPix table mkref.py writes from
 the HiPS tiles (not through ds9's reader), or with ring, any RING

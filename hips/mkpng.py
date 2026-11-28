@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Write small HiPS with the same pixels as FITS, PNG and JPEG tiles.
 
-usage: python -I mkpng.py <outdir>
+usage: python mkpng.py <outdir>
 
 Random 0-255 levels in 16-px tiles at orders 0 and 1 (tile 5 of order 0
 and tiles 3, 17, 40 of order 1 missing), plus an order-1 Allsky (full

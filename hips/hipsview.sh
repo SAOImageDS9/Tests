@@ -37,11 +37,11 @@ else: print(f'{c.ra.deg:.6f} {c.dec.deg:.6f}')
 
 # an ecliptic copy of Fermi (same tiles; only the properties differ)
 mkdir -p $W/ecl
-for f in $FERMI/Norder*; do ln -s $f $W/ecl/; done
+for f in $FERMI/Norder*; do hlink $f $W/ecl/; done
 sed 's/^hips_frame .*/hips_frame = ecliptic/' $FERMI/properties > $W/ecl/properties
 # an equatorial copy without a pixel cut
 mkdir -p $W/equ
-for f in $FERMI/Norder*; do ln -s $f $W/equ/; done
+for f in $FERMI/Norder*; do hlink $f $W/equ/; done
 grep -v '^hips_pixel_cut\|^hips_frame' $FERMI/properties > $W/equ/properties
 echo "hips_frame = equatorial" >> $W/equ/properties
 
@@ -54,9 +54,10 @@ EOF
 echo "1. ICRS -> hips_frame, reader and dialog, against astropy"
 # the reader's window centre is checked by the sky position at the
 # image centre (pan), to about a map pixel (order 3: 0.11 deg)
-for c in "Fermi:$FERMI:galactic:270.0:-25.0:0.15:3" "Abell:$ABELL:galactic:203.95:41.15:0.05:2" \
-         "ecliptic copy:$W/ecl:ecliptic:270.0:-25.0:0.15:3" "equatorial copy:$W/equ:fk5:270.0:-25.0:0.15:3"; do
-    IFS=: read name dir frame ra dec tol order <<< "$c"
+for c in "Fermi|$FERMI|galactic|270.0|-25.0|0.15|3" "Abell|$ABELL|galactic|203.95|41.15|0.05|2" \
+         "ecliptic copy|$W/ecl|ecliptic|270.0|-25.0|0.15|3" "equatorial copy|$W/equ|fk5|270.0|-25.0|0.15|3"; do
+    # | not : -- a Windows $TOP is C:/... and would split on the drive
+    IFS='|' read name dir frame ra dec tol order <<< "$c"
     want=$(sky $ra $dec $frame)
     xpaset -p $T hips "${dir}[norder=$order,proj=TAN]"
     near "$name: window centre (pan $frame)" "$(pan $frame)" "$want" $tol
@@ -78,7 +79,7 @@ a=$(size)
 xpaset -p $T hips "${FERMI}[norder=2,proj=TAN,lon0=10,lat0=10,fov=58.6323014283504]"
 check "fov from hips_initial_fov when centre given" "$a" "$(size)"
 sed 's/^hips_initial_fov .*/hips_initial_fov = 360.5/' $FERMI/properties > $W/fov.props
-mkdir -p $W/wide; for f in $FERMI/Norder*; do ln -s $f $W/wide/; done; cp $W/fov.props $W/wide/properties
+mkdir -p $W/wide; for f in $FERMI/Norder*; do hlink $f $W/wide/; done; cp $W/fov.props $W/wide/properties
 xpaset -p $T hips "${W}/wide[norder=2,proj=TAN]"
 a=$(size)
 xpaset -p $T hips "${W}/wide[norder=2,proj=TAN,fov=170]"

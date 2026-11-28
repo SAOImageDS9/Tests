@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """A small HTTP server for the remote HiPS tests.
 
-usage: python -I hipsserve.py <root> <portfile> <logfile>
+usage: python hipsserve.py <root> <portfile> <logfile>
 
 Serves files under <root> (404 for anything missing), on a free port
 on 127.0.0.1 that it writes to <portfile>. Each GET is logged to

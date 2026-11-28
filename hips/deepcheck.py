@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Check a deep HiPS window (saved by ds9) against the HiPS tiles.
 
-usage: python -I deepcheck.py <hips dir> <window.fits> [frame]
+usage: python deepcheck.py <hips dir> <window.fits> [frame]
 
 The window's HISTORY says which order K it shows ("HiPS order K tiles").
 For every window pixel: its sky position from the window's WCS

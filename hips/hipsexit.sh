@@ -18,7 +18,7 @@ FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=127.0.0.1 \
   -addext "subjectAltName=IP:127.0.0.1" -keyout $W/key.pem -out $W/cert.pem 2>/dev/null
-mkdir $W/www; ln -s $FERMI $W/www/f
+mkdir $W/www; hlink $FERMI $W/www/f
 HIPSSERVE_CERT=$W/cert.pem HIPSSERVE_KEY=$W/key.pem serve
 GM=/usr/lib/libgmalloc.dylib
 [ -f $GM ] && MENV="DYLD_INSERT_LIBRARIES=$GM" || MENV=

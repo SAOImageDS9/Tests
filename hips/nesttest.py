@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Check fitsy/hpxnest.h against healpy.
 
-usage: python -I nesttest.py <points.txt>    (from nesttest.C)
+usage: python nesttest.py <points.txt>    (from nesttest.C)
 
 ang2pix: the pixel must equal healpy's (nest=True, lonlat=True). A point
 exactly on a pixel boundary may legitimately go to either neighbour, so

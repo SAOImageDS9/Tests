@@ -1,12 +1,14 @@
 #!/usr/bin/env python
 """Send ds9 one SAMP ds9.set or ds9.get through the hub of <lockfile>.
 
-usage: python -I sampcall.py <lockfile> <ds9 name> set|get <command>
+usage: python sampcall.py <lockfile> <ds9 name> set|get <command>
 
 Prints the reply's value (get), or "ERROR: <text>" when ds9 reports a
 failure; exits 1 if there is no such client.
 """
 import sys
+import re
+from urllib.parse import urlparse, unquote
 import warnings
 warnings.simplefilter("ignore")
 from astropy.samp import SAMPIntegratedClient
@@ -41,8 +43,15 @@ try:
         res = r.get("samp.result", {})
         url = res.get("url")
         if url:
-            # a long answer comes as a file (file://localhost/<path>)
-            path = url.split("localhost", 1)[1] if "localhost" in url else url[7:]
+            # a long answer comes as a file: file://localhost/<path>,
+            # or file:///<path>. ds9 on Windows answers with a drive
+            # path, which the URL carries as /C:/... -- that leading
+            # separator belongs to the URL, not to the path, and
+            # url2pathname does not strip it here (under Cygwin
+            # sys.platform is not "nt", so it uses the posix form).
+            path = unquote(urlparse(url).path)
+            if re.match(r"^/[A-Za-z]:", path):
+                path = path[1:]
             with open(path) as f:
                 print(f.read(), end="")
         elif res.get("value") is not None:

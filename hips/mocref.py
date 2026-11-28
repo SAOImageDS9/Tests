@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Check a coverage outline against a MOC.
 
-usage: python -I mocref.py <Moc.fits> <outline.ctr> <tol_deg>
+usage: python mocref.py <Moc.fits> <outline.ctr> <tol_deg>
 
 <outline.ctr> is a ds9 contour file (contour save aux ... wcs <frame>)
 in the MOC's own frame (galactic for COORDSYS G, fk5 for C).

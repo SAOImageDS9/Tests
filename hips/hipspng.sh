@@ -78,7 +78,7 @@ dialog "$TOP/Tests/hipsdata/XRISM_RESOLVE" "" 'set hpxed(ok) 0' >/dev/null
 check "XRISM (png only) is accepted" "$(tcl 'llength $::errs')" "0"
 
 echo "5. real samples"
-mkdir -p $W/fpng; for f in $FERMI/Norder* $FERMI/Moc.fits; do ln -s $f $W/fpng/; done
+mkdir -p $W/fpng; for f in $FERMI/Norder* $FERMI/Moc.fits; do hlink $f $W/fpng/; done
 sed 's/^hips_tile_format.*/hips_tile_format = png/' $FERMI/properties > $W/fpng/properties
 xpaset -p $T hips "$W/fpng"
 check "Fermi from Allsky.png" "$(size)/$(hdr | grep -c 'from Allsky.png')" "2560 2560/1"
@@ -90,7 +90,7 @@ xpaset -p $T hips "$TOP/Tests/hipsdata/XRISM_RESOLVE[norder=3]"
 check "XRISM order 3: its tile, not the reduced Allsky" "$(hdr | grep -c 'from png tiles: 1 of 768')" "1"
 
 echo "6. remote PNG"
-mkdir -p $W/www; ln -s $W/ppng $W/www/ppng
+mkdir -p $W/www; hlink $W/ppng $W/www/ppng
 serve
 xpaset -p $T hips "$U/ppng[norder=0]"; shot r0
 xpaset -p $T hips "$W/ppng[norder=0]"; shot p0

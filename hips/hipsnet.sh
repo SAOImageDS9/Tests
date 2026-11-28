@@ -19,8 +19,8 @@ print('same' if a.shape == b.shape and np.array_equal(a, b, equal_nan=True) else
 
 # what the server offers
 mkdir -p $W/www
-ln -s $FERMI $W/www/fermi
-ln -s $ABELL $W/www/abell
+hlink $FERMI $W/www/fermi
+hlink $ABELL $W/www/abell
 "$PY" $H/mksynth.py $W/www >/dev/null
 # a copy whose properties the test changes (new release)
 cp -R $W/www/synth_f32 $W/www/rel
@@ -97,7 +97,7 @@ check "the reader's MOC cells (hipsinfo moc) agree" "$(tcl "llength [hipsinfo mo
 # a MOC that isn't NUNIQ (here marked RANGE, MOC 2.0) isn't misread as
 # one: it limits nothing, so every tile of the order is asked for
 mkdir -p $W/www/rmoc
-for f in $ABELL/*; do [ "$(basename $f)" != Moc.fits ] && ln -s $f $W/www/rmoc/; done
+for f in $ABELL/*; do [ "$(basename $f)" != Moc.fits ] && hlink $f $W/www/rmoc/; done
 "$PY" -c "
 import sys; from astropy.io import fits
 h = fits.open(sys.argv[1]); h[1].header['ORDERING'] = 'RANGE'; h.writeto(sys.argv[2])" $ABELL/Moc.fits $W/www/rmoc/Moc.fits
@@ -310,7 +310,7 @@ tcl 'set ::errs {}' >/dev/null
 echo "15. a server that closes idle connections"
 # real servers close a kept-alive connection after a few idle seconds;
 # the workers' next requests must reconnect, not fail
-mkdir -p $W/idle; ln -s $FERMI $W/idle/fermi
+mkdir -p $W/idle; hlink $FERMI $W/idle/fermi
 HIPSSERVE_IDLE=1 "$PY" $H/hipsserve.py $W/idle $W/iport $W/ilog &
 HUB=$!
 for i in $(seq 1 30); do [ -s $W/iport ] && break; nap; done

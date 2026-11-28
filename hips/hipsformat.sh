@@ -75,7 +75,7 @@ xpaset -p $T hips "$C[norder=0,format=png]"
 check "format=png: colour, an RGB frame" "$(tcl '$current(frame) get type')/$(xpaget $T frame)" "rgb/2"
 
 echo "5. remote: only the tiles asked for"
-mkdir -p $W/www; ln -s $M $W/www/multi
+mkdir -p $W/www; hlink $M $W/www/multi
 serve
 xpaset -p $T frame delete all
 xpaset -p $T frame new

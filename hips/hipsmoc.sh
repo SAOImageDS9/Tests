@@ -88,8 +88,8 @@ xpaset -p $T hips coverage no
 check "  on/off leaves another aux contour" "$(aux)" "1"
 
 # an equatorial MOC (XRISM's, 221 cells) with galactic tiles (Fermi's)
-mkdir -p $W/xmoc; for f in $FERMI/Norder* $FERMI/properties; do ln -s $f $W/xmoc/; done
-ln -s $TOP/Tests/hipsdata/XRISM_RESOLVE/Moc.fits $W/xmoc/Moc.fits
+mkdir -p $W/xmoc; for f in $FERMI/Norder* $FERMI/properties; do hlink $f $W/xmoc/; done
+hlink $TOP/Tests/hipsdata/XRISM_RESOLVE/Moc.fits $W/xmoc/Moc.fits
 xpaset -p $T hips "$W/xmoc[norder=3,proj=MOL]"
 tcl '$current(frame) contour delete aux' >/dev/null
 xpaset -p $T hips coverage
@@ -108,7 +108,7 @@ xpaset -p $T hips coverage
 r=$(tcl 'lindex $::errs 0')
 case "$r" in *"does not hold a HiPS"*) ok "empty frame: $r";; *) bad "empty frame: '$r'";; esac
 check "  xpaget: no" "$(xpaget $T hips coverage)" "no"
-mkdir -p $W/nomoc; for f in $FERMI/Norder* $FERMI/properties; do ln -s $f $W/nomoc/; done
+mkdir -p $W/nomoc; for f in $FERMI/Norder* $FERMI/properties; do hlink $f $W/nomoc/; done
 xpaset -p $T hips "$W/nomoc[norder=1]"
 tcl 'set ::errs {}' >/dev/null
 xpaset -p $T hips coverage

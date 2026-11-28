@@ -84,7 +84,7 @@ check "  green" "$(cmp dgreen cgreen)" "same"
 check "  blue" "$(cmp dblue cblue)" "same"
 
 echo "6. remote colour HiPS"
-mkdir -p $W/www; ln -s $W/pcol $W/www/pcol
+mkdir -p $W/www; hlink $W/pcol $W/www/pcol
 serve
 xpaset -p $T hips "$U/pcol[norder=0]"
 channels e

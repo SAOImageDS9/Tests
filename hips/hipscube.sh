@@ -76,7 +76,7 @@ xpaset -p $T restore $W/b.bck
 check "restored at slice 1" "$(kw HIPSSLIC)/$(code)" "1/0 2"
 
 echo "6. remote cubes fetch the frame's files"
-mkdir -p $W/www; ln -s $C $W/www/cube
+mkdir -p $W/www; hlink $C $W/www/cube
 serve
 xpaset -p $T hips "$U/cube[norder=1]"
 check "remote first frame" "$(kw HIPSSLIC)/$(code)" "3/2 1"
@@ -157,7 +157,7 @@ check "cube play moves through the HiPS frames, stop stops" "$( [ "$p1" != 3 ] &
 echo "9. data_cube_bunit3 = null (as several CDS cubes have it): no unit"
 mkdir -p $W/nullcube
 sed 's/^data_cube_bunit3.*/data_cube_bunit3 = null/' $C/properties > $W/nullcube/properties
-for d in $C/Norder*; do ln -s $d $W/nullcube/; done
+for d in $C/Norder*; do hlink $d $W/nullcube/; done
 xpaset -p $T frame delete all
 xpaset -p $T hips "$W/nullcube"
 check "  the Cube dialog's axis name" "$(tcl 'CubeFrame $current(frame) get fits header keyword CTYPE3')" "HiPS frame"

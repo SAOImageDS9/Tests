@@ -18,7 +18,7 @@ ABELL=$TOP/Tests/hipsdata/Abell1763_irac1
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=127.0.0.1 \
   -addext "subjectAltName=IP:127.0.0.1" -keyout $W/key.pem -out $W/cert.pem 2>/dev/null
 mkdir $W/www
-for i in $(seq 1 $ROUNDS); do ln -s $FERMI $W/www/f$i; ln -s $ABELL $W/www/a$i; done
+for i in $(seq 1 $ROUNDS); do hlink $FERMI $W/www/f$i; hlink $ABELL $W/www/a$i; done
 HIPSSERVE_CERT=$W/cert.pem HIPSSERVE_KEY=$W/key.pem serve
 
 if [ -n "$GM" ]; then MENV="DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib"

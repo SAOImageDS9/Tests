@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """A private SAMP hub for the HiPS SAMP tests (astropy.samp).
 
-usage: python -I samphub.py <lockfile>
+usage: python samphub.py <lockfile>
 
 Writes its lockfile at <lockfile> (point ds9 at it with
 SAMP_HUB=std-lockurl:file://<lockfile>), so the user's ~/.samp and any

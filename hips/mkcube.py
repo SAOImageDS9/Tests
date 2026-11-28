@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Write a small, complete HiPS cube.
 
-usage: python -I mkcube.py <outdir>
+usage: python mkcube.py <outdir>
 
 <outdir>/cube: dataproduct_type cube, 5 frames, 16-px FITS tiles at
 orders 0, 1 and 2 (every tile of every frame), equatorial, first frame

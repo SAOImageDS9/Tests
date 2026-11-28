@@ -47,19 +47,43 @@ fi
 # failing one check. Wrap them in timeout, so a stuck call gives up and
 # the run carries on. XPA_TIMEOUT overrides the default; where there is
 # no timeout(1) the tools are left as they are.
+#
+# A timeout alone is not enough when no one is watching: a modal dialog
+# never clears by itself, so once ds9 is behind one *every* later call
+# costs the full timeout and a suite can grind for an hour reporting
+# nothing useful. After XPA_GIVEUP consecutive timeouts the suite is
+# abandoned; the EXIT trap still stops ds9 and clears up. The count
+# lives in a file because these wrappers often run in a subshell --
+# $(xpaget ...) -- where a variable would not survive.
 XPA_TIMEOUT=${XPA_TIMEOUT:-90}
+XPA_GIVEUP=${XPA_GIVEUP:-3}
 __xpaset=$(command -v xpaset)
 __xpaget=$(command -v xpaget)
 __xpaaccess=$(command -v xpaaccess)
+__xpafails=$W/.xpafails
 if command -v timeout > /dev/null 2>&1 && [ -n "$__xpaset" ]; then
-    xpaset() { timeout "$XPA_TIMEOUT" "$__xpaset" "$@"; }
-    xpaget() { timeout "$XPA_TIMEOUT" "$__xpaget" "$@"; }
+    # <rc>: count consecutive timeouts, give up at XPA_GIVEUP
+    __xpawatch() {
+        if [ "$1" -eq 124 ] && [ -z "$__xpacleanup" ]; then
+            local n=$(( $(cat $__xpafails 2>/dev/null || echo 0) + 1 ))
+            echo $n > $__xpafails
+            if [ $n -ge $XPA_GIVEUP ]; then
+                echo "  FAIL ds9 stopped answering: $n calls timed out at ${XPA_TIMEOUT}s each (a modal dialog?); abandoning this suite"
+                kill -TERM $$ 2>/dev/null
+            fi
+        else
+            echo 0 > $__xpafails
+        fi
+        return $1
+    }
+    xpaset() { timeout "$XPA_TIMEOUT" "$__xpaset" "$@"; __xpawatch $?; }
+    xpaget() { timeout "$XPA_TIMEOUT" "$__xpaget" "$@"; __xpawatch $?; }
     # -n callers read the output as a number: say 0 rather than nothing
     xpaaccess() {
         timeout "$XPA_TIMEOUT" "$__xpaaccess" "$@"
         local rc=$?
         [ $rc -eq 124 ] && echo 0
-        return $rc
+        __xpawatch $rc
     }
 fi
 
@@ -76,6 +100,30 @@ check() { if [ "$2" = "$3" ]; then ok "$1: $2"; else bad "$1: got '$2', want '$3
 finish() { echo "PASSED $pass, FAILED $fail"; [ $fail = 0 ]; exit; }
 
 nap() { perl -e 'select(undef,undef,undef,0.3)'; }
+
+# hlink <target> <link|dir/>: like "ln -s", but a link a native
+# Windows ds9 can follow. Cygwin's symlinks -- and the junctions it
+# makes for a directory -- record a POSIX target, which Windows cannot
+# resolve: it answers "the directory name is invalid" and ds9 then
+# reports no tiles. mklink /J (directory) and /H (file) need no
+# elevation and are read by both worlds. Elsewhere this is ln -s.
+hlink() {
+    local target=$1 link=$2
+    case "$link" in
+	*/) link="$link$(basename "$target")" ;;
+	*) [ -d "$link" ] && link="$link/$(basename "$target")" ;;
+    esac
+    case "$(uname -s)" in
+	CYGWIN*)
+	    local wt=$(cygpath -w "$target") wl=$(cygpath -w "$link")
+	    if [ -d "$target" ]; then
+		cmd /c mklink /J "$wl" "$wt" > /dev/null
+	    else
+		cmd /c mklink /H "$wl" "$wt" > /dev/null
+	    fi ;;
+	*) ln -s "$target" "$link" ;;
+    esac
+}
 
 # tcl <script>: run Tcl in ds9 (uplevel #0, over XPA) and print its result
 tcl() { rm -f $W/q; echo 'set f [open '$W'/q w]; puts $f ['"$1"']; close $f' | xpaset $T tcl; cat $W/q 2>/dev/null | tr -d '\r'; }
@@ -124,6 +172,7 @@ serve() {
 hipscleanup() {
     local rc=$?
     trap - EXIT
+    __xpacleanup=1
     # ds9 still up (a failed or interrupted suite): ask it to exit, in
     # the background in case a modal dialog holds it, then make sure
     if [ -n "$T" ] && [ "$(xpaaccess -n $T 2>/dev/null)" -ge 1 ] 2>/dev/null; then

@@ -64,7 +64,7 @@ xpaset -p $T zoom to 8
 check "all-sky (MOL) never goes deep" "$(order)" "map"
 
 echo "3. remote: the visible tiles are fetched in the background"
-mkdir -p $W/www; ln -s $ABELL $W/www/abell
+mkdir -p $W/www; hlink $ABELL $W/www/abell
 serve
 xpaset -p $T hips "$U/abell[$V]"
 check "starts at the quick look" "$(order)" "map"
