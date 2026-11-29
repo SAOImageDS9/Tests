@@ -9,8 +9,22 @@ T=HiPSBck
 . Tests/hips/lib.sh
 FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 
-# run Tcl in ds9 and print what it returns
-shot()   { xpaset -p $T saveimage png $W/$1.png; shasum -a 256 $W/$1.png | cut -c1-16; }
+# What the restored frame renders, and how it is coloured. Not a
+# screenshot: saveimage builds its photo with -format window, which
+# reads the pixels back off the screen, so a window that is overlapped
+# or still settling is captured as it looks -- here a seam part way
+# down with the pre-pan content below it, at a different row from one
+# run to the next. ds9 works around the same thing on X11 and aqua by
+# moving the window before the grab (MacOSPhotoFix); on win32 that
+# branch is empty. "save fits" is the rendered data and is
+# byte-identical for the same view, and the colours are their own
+# question, so ask both.
+shot()   { rm -f $W/$1.fits; xpaset -p $T save fits $W/$1.fits; shasum -a 256 $W/$1.fits | cut -c1-16; }
+# Only the colours: the geometry is in the rendered image above.
+# (Not the pan -- restore returns it a couple of 1e-6 degrees off,
+# 0.007 arcsec, which lands on the same pixel, so the render is
+# byte-identical and nothing is visibly wrong.)
+view()   { echo "$(xpaget $T cmap)/$(xpaget $T scale limits)"; }
 
 rm -rf $DS9HOME/.$T
 start
@@ -44,7 +58,7 @@ xpaset -p $T cmap viridis
 xpaset -p $T zoom 0.5
 xpaset -p $T pan to 100 50 galactic
 echo 'galactic; circle(100,50,5d)' | xpaset $T regions
-before=$(shot before)
+before=$(shot before); beforeview=$(view)
 xpaset -p $T backup $W/b.bck
 check "backup wrote no HiPS data" "$(find $W/b.bck.dir -name "*.fits*" | wc -l | tr -d ' ')" "0"
 check "backup names the HiPS" "$(grep -cF "HiPSRestore {$N}" $W/b.bck)" "1"
@@ -57,7 +71,8 @@ check "restored size" "$(size)" "1418 710"
 check "xpaget hips" "$(xpaget $T hips)" "$N"
 check "scale" "$(xpaget $T scale)" "log"
 check "regions" "$(xpaget $T regions -system galactic | grep -c circle)" "1"
-check "same picture" "$(shot after)" "$before"
+check "same rendered image" "$(shot after)" "$before"
+check "  same colours" "$(view)" "$beforeview"
 
 # A backup whose HiPS has moved falls back to an Error box and a file
 # dialog (BackupFindFile), both modal, so that case is checked by hand.
