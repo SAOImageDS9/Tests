@@ -62,9 +62,17 @@ mark
 : > $W/log.conns
 xpaset -p $T hips "$U/fermi[norder=2]"
 check "192 tiles fetched (full-sky MOC)" "$(reqs '^200 /fermi/Norder2/Dir0/Npix')" "192"
-# each worker keeps its connection (keep-alive): at most one each
+# each worker keeps its connection (keep-alive): at most one each.
+# Without the Thread package there are no workers: HiPSGetAsync falls
+# back to HiPSGetAsyncHttp, which fetches in process with -channel and
+# so cannot keep a connection (http 2.10.2 waits for the server to
+# close a kept-alive one), giving a connection per request. That is
+# the Windows build, where tcl's pkgs are not built --disable-shared.
 nc=$(grep -c . $W/log.conns)
-if [ "$nc" -le "$(tcl 'set hipsnet(parallel)')" ]; then ok "  over $nc connections (keep-alive)"; else bad "  $nc connections for $(reqs .) requests"; fi
+nw=$(tcl 'expr {[info exists hipsnet(workers)] ? [llength $hipsnet(workers)] : 0}')
+if [ "$nw" = 0 ]; then
+    echo "  (no Thread package: in-process fetches, $nc connections for $(reqs .) requests)"
+elif [ "$nc" -le "$(tcl 'set hipsnet(parallel)')" ]; then ok "  over $nc connections (keep-alive)"; else bad "  $nc connections for $(reqs .) requests"; fi
 check "Moc.fits fetched" "$(reqs '^200 /fermi/Moc.fits')" "1"
 check "order 2 Allsky asked for once (none there)" "$(reqs 'Norder2/Allsky.fits')" "1"
 shot remote2
