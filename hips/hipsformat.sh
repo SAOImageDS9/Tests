@@ -145,8 +145,14 @@ dialog() {
     for i in $(seq 1 20); do [ "$(tcl 'set ::done')" = 1 ] && break; nap; done
     tcl 'set ::res'
 }
+# Count the radiobuttons, not [$m index end]: a menu's entry 0 is a
+# tearoff when it has one, and under Tk 9 it usually has not --
+# -tearoff now defaults to 0, where 8.6 defaulted to 1, so ThemeMenu's
+# win32 and aqua menus (plain "menu $w") lost the entry its x11 one
+# still has (-tearoff 1). hipsid.sh and hipsnet.sh already filter on
+# the entry type for this reason.
 check "several: Tiles shown, FITS first" \
-    "$(dialog $M 'set ::st [winfo ismapped .hipsopen.data.tiles]/$hpxed(extlabel)/[.hipsopen.data.tiles.m index end]' 'set hpxed(ok) 0' >/dev/null; tcl 'set ::st')" \
+    "$(dialog $M 'set m .hipsopen.data.tiles.m; set n 0; for {set i 0} {$i <= [$m index end]} {incr i} {if {[$m type $i] eq {radiobutton}} {incr n}}; set ::st [winfo ismapped .hipsopen.data.tiles]/$hpxed(extlabel)/$n' 'set hpxed(ok) 0' >/dev/null; tcl 'set ::st')" \
     "1/FITS (data values)/3"
 check "one kind: no Tiles" "$(dialog $W/pfits 'set ::st [winfo ismapped .hipsopen.data.tiles]' 'set hpxed(ok) 0' >/dev/null; tcl 'set ::st')" "0"
 check "the automatic choice: no format=" "$(dialog $M 'set hpxed(order) 0; HiPSOpenOrderChanged' HiPSOpenOK)" "$M[norder=0]"
