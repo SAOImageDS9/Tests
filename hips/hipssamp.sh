@@ -10,15 +10,15 @@
 T=HiPSSamp
 . Tests/hips/lib.sh
 FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
-sset() { "$PY" -I $H/sampcall.py $W/lock "$NAME" set "$1"; }
-sget() { "$PY" -I $H/sampcall.py $W/lock "$NAME" get "$1"; }
+sset() { "$PY" $H/sampcall.py $W/lock "$NAME" set "$1"; }
+sget() { "$PY" $H/sampcall.py $W/lock "$NAME" get "$1"; }
 
-"$PY" -I $H/samphub.py $W/lock 2>/dev/null &
+"$PY" $H/samphub.py $W/lock 2>/dev/null &
 HUB=$!
 for i in $(seq 1 30); do [ -s $W/lock ] && break; nap; done
 
 mkdir -p $W/www
-"$PY" -I $H/mksynth.py $W/www >/dev/null
+"$PY" $H/mksynth.py $W/www >/dev/null
 cat > $W/www/registry.txt <<'REG'
 ID                   = TEST/P/synth
 obs_title            = Synthetic float survey
@@ -34,7 +34,7 @@ serve
 
 DS9ENV="SAMP_HUB=std-lockurl:file://$W/lock" start
 tcl "set phpxopen(mocserver) $U/MocServer/query" >/dev/null
-$X/xpaset -p $T samp connect
+xpaset -p $T samp connect
 for i in $(seq 1 30); do [ "$(tcl 'info exists samp(private)')" = 1 ] && break; nap; done
 NAME=$(tcl 'set ds9(app)')
 
@@ -70,6 +70,6 @@ r=$(sset "hips $FERMI[format=gif]")
 check "a bad format=" "$r" "ERROR: Unable to load HiPS $FERMI[format=gif]: format= is fits, png or jpeg"
 check "  and ds9 still answers" "$(sset "hips $FERMI[norder=0]"; sget hips)" "$FERMI[norder=0]"
 
-$X/xpaset -p $T exit
-for i in $(seq 1 20); do [ "$($X/xpaaccess -n $T)" = 0 ] && break; nap; done
+xpaset -p $T exit
+for i in $(seq 1 20); do [ "$(xpaaccess -n $T)" = 0 ] && break; nap; done
 finish

@@ -1,14 +1,15 @@
 #!/usr/bin/env python
 """A small HTTP server for the remote HiPS tests.
 
-usage: python -I hipsserve.py <root> <portfile> <logfile>
+usage: python hipsserve.py <root> <portfile> <logfile>
 
 Serves files under <root> (404 for anything missing), on a free port
 on 127.0.0.1 that it writes to <portfile>. Each GET is logged to
 <logfile> as "<code> <path>". Path prefixes:
   /redirect/...  302 to the same path without the prefix
   /slow/...      as without it, after 0.2 s
-  /crawl/...     as without it, after 1 s
+  /crawl/...     as without it, after HIPSSERVE_CRAWL seconds (1 by
+                 default)
   /half/...      properties as without it, anything else 503 (a broken
                  server whose properties name a mirror)
   /nodeep/...    as without it, but 503 for tiles of order 3 and up (a
@@ -50,6 +51,11 @@ def log(code, path):
 
 
 conndelay = float(os.environ.get("HIPSSERVE_CONNDELAY", "0"))
+# /crawl/ delay: how long a tile takes to arrive. A test that reads
+# ds9 state while tiles are still in flight races this against its
+# own XPA round trips, which are not free (0.1-0.2 s on Windows),
+# so such a test raises it to buy itself a margin.
+crawldelay = float(os.environ.get("HIPSSERVE_CRAWL", "1.0"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -146,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
         if path.startswith("/crawl/"):
-            time.sleep(1.0)
+            time.sleep(crawldelay)
             path = path[len("/crawl"):]
         if path.startswith("/slow/"):
             time.sleep(0.2)
@@ -169,14 +175,42 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # A client that goes away mid-answer (hips cancel, a frame
+        # closed, ds9 exiting) resets the connection: these tests do
+        # that on purpose, so it is not worth a traceback. Anything
+        # else still is, so a real server fault stays visible.
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionError, BrokenPipeError, TimeoutError)):
+            return
+        if type(exc).__module__ == "ssl":
+            return
+        super().handle_error(request, client_address)
+
+
+srv = Server(("127.0.0.1", 0), Handler)
 scheme = "http"
 if os.environ.get("HIPSSERVE_CERT"):
     import ssl
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(os.environ["HIPSSERVE_CERT"], os.environ["HIPSSERVE_KEY"])
-    srv.socket = ctx.wrap_socket(srv.socket, server_side=True,
-                                 do_handshake_on_connect=False)
+    # Wrap each accepted connection, not the listening socket. Wrapping
+    # an unconnected socket makes ssl.py probe it with recv(1), which it
+    # expects to fail with ENOTCONN or EINVAL; on Cygwin it fails with
+    # EAGAIN, which ssl.py re-raises, so the server died before writing
+    # its port file and every https test saw an empty port.
+    # do_handshake_on_connect=False is kept: OpenSSL then does the
+    # handshake on the first read, in the connection's own thread, so a
+    # slow client cannot hold up accept().
+    accept_plain = srv.get_request
+
+    def accept_tls():
+        sock, addr = accept_plain()
+        return ctx.wrap_socket(sock, server_side=True,
+                               do_handshake_on_connect=False), addr
+
+    srv.get_request = accept_tls
     scheme = "https"
 with open(portfile, "w") as f:
     f.write(str(srv.server_address[1]))

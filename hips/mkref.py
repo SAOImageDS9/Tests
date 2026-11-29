@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Write the HEALPix map a HiPS order holds, as a NESTED HEALPix table.
 
-usage: python -I mkref.py <hips root> <order> <out.fits> [allsky]
+usage: python mkref.py <hips root> <order> <out.fits> [allsky]
 
 Independent of ds9's reader: tiles (or Norder<k>/Allsky.fits with
 "allsky") are de-interleaved with the measured HiPS convention (rows

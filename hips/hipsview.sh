@@ -17,14 +17,14 @@ FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 ABELL=$TOP/Tests/hipsdata/Abell1763_irac1
 # near <name> <got "a b"> <want "a b"> <tol>: each pair of numbers within tol
 near() {
-    if [ -n "$2" ] && "$PY" -I -c "import sys; g=[float(x) for x in sys.argv[1].split()]; w=[float(x) for x in sys.argv[2].split()]; t=float(sys.argv[3]); sys.exit(0 if len(g)==len(w) and all(min(abs(a-b),abs(abs(a-b)-360))<=t for a,b in zip(g,w)) else 1)" "$2" "$3" "$4"
+    if [ -n "$2" ] && "$PY" -c "import sys; g=[float(x) for x in sys.argv[1].split()]; w=[float(x) for x in sys.argv[2].split()]; t=float(sys.argv[3]); sys.exit(0 if len(g)==len(w) and all(min(abs(a-b),abs(abs(a-b)-360))<=t for a,b in zip(g,w)) else 1)" "$2" "$3" "$4"
     then ok "$1: $2"; else bad "$1: got '$2', want '$3' (to $4)"; fi
 }
 # the sky position at the image centre, in the survey's frame
-pan() { $X/xpaget $T pan wcs $1 degrees; }
+pan() { xpaget $T pan wcs $1 degrees; }
 
 # astropy: ICRS -> frame
-sky() { "$PY" -I -c "
+sky() { "$PY" -c "
 import sys
 from astropy.coordinates import SkyCoord, BarycentricMeanEcliptic
 import astropy.units as u
@@ -37,16 +37,16 @@ else: print(f'{c.ra.deg:.6f} {c.dec.deg:.6f}')
 
 # an ecliptic copy of Fermi (same tiles; only the properties differ)
 mkdir -p $W/ecl
-for f in $FERMI/Norder*; do ln -s $f $W/ecl/; done
+for f in $FERMI/Norder*; do hlink $f $W/ecl/; done
 sed 's/^hips_frame .*/hips_frame = ecliptic/' $FERMI/properties > $W/ecl/properties
 # an equatorial copy without a pixel cut
 mkdir -p $W/equ
-for f in $FERMI/Norder*; do ln -s $f $W/equ/; done
+for f in $FERMI/Norder*; do hlink $f $W/equ/; done
 grep -v '^hips_pixel_cut\|^hips_frame' $FERMI/properties > $W/equ/properties
 echo "hips_frame = equatorial" >> $W/equ/properties
 
 start
-cat <<EOF | $X/xpaset $T tcl
+cat <<EOF | xpaset $T tcl
 set ::errs {}
 proc Error {m} {lappend ::errs \$m}
 EOF
@@ -54,61 +54,62 @@ EOF
 echo "1. ICRS -> hips_frame, reader and dialog, against astropy"
 # the reader's window centre is checked by the sky position at the
 # image centre (pan), to about a map pixel (order 3: 0.11 deg)
-for c in "Fermi:$FERMI:galactic:270.0:-25.0:0.15:3" "Abell:$ABELL:galactic:203.95:41.15:0.05:2" \
-         "ecliptic copy:$W/ecl:ecliptic:270.0:-25.0:0.15:3" "equatorial copy:$W/equ:fk5:270.0:-25.0:0.15:3"; do
-    IFS=: read name dir frame ra dec tol order <<< "$c"
+for c in "Fermi|$FERMI|galactic|270.0|-25.0|0.15|3" "Abell|$ABELL|galactic|203.95|41.15|0.05|2" \
+         "ecliptic copy|$W/ecl|ecliptic|270.0|-25.0|0.15|3" "equatorial copy|$W/equ|fk5|270.0|-25.0|0.15|3"; do
+    # | not : -- a Windows $TOP is C:/... and would split on the drive
+    IFS='|' read name dir frame ra dec tol order <<< "$c"
     want=$(sky $ra $dec $frame)
-    $X/xpaset -p $T hips "${dir}[norder=$order,proj=TAN]"
+    xpaset -p $T hips "${dir}[norder=$order,proj=TAN]"
     near "$name: window centre (pan $frame)" "$(pan $frame)" "$want" $tol
     near "$name: dialog's centre" "$(tcl "set v [hipsinfo describe {$dir}]; list [dict get \$v lon] [dict get \$v lat]")" "$want" 1e-5
 done
 
 echo "2. when the initial view applies"
-$X/xpaset -p $T hips "${FERMI}[norder=3,proj=ZEA]"
+xpaset -p $T hips "${FERMI}[norder=3,proj=ZEA]"
 near "ZEA: centred too" "$(pan galactic)" "$(sky 270 -25 galactic)" 0.15
-$X/xpaset -p $T hips "${FERMI}[norder=3,proj=MOL]"
+xpaset -p $T hips "${FERMI}[norder=3,proj=MOL]"
 near "MOL (all-sky): centre 0 0, not the initial view" "$(pan galactic)" "0 0" 0.15
-$X/xpaset -p $T hips "${FERMI}[norder=3,proj=TAN,lon0=0]"
+xpaset -p $T hips "${FERMI}[norder=3,proj=TAN,lon0=0]"
 near "lon0=0 given: centre 0 0" "$(pan galactic)" "0 0" 0.15
-$X/xpaset -p $T hips "${FERMI}[norder=3,proj=TAN,lat0=10]"
+xpaset -p $T hips "${FERMI}[norder=3,proj=TAN,lat0=10]"
 near "lat0=10 given: centre 0 10" "$(pan galactic)" "0 10" 0.15
 # fov: from properties unless given, clamped to the projection
-$X/xpaset -p $T hips "${FERMI}[norder=2,proj=TAN,lon0=10,lat0=10]"
+xpaset -p $T hips "${FERMI}[norder=2,proj=TAN,lon0=10,lat0=10]"
 a=$(size)
-$X/xpaset -p $T hips "${FERMI}[norder=2,proj=TAN,lon0=10,lat0=10,fov=58.6323014283504]"
+xpaset -p $T hips "${FERMI}[norder=2,proj=TAN,lon0=10,lat0=10,fov=58.6323014283504]"
 check "fov from hips_initial_fov when centre given" "$a" "$(size)"
 sed 's/^hips_initial_fov .*/hips_initial_fov = 360.5/' $FERMI/properties > $W/fov.props
-mkdir -p $W/wide; for f in $FERMI/Norder*; do ln -s $f $W/wide/; done; cp $W/fov.props $W/wide/properties
-$X/xpaset -p $T hips "${W}/wide[norder=2,proj=TAN]"
+mkdir -p $W/wide; for f in $FERMI/Norder*; do hlink $f $W/wide/; done; cp $W/fov.props $W/wide/properties
+xpaset -p $T hips "${W}/wide[norder=2,proj=TAN]"
 a=$(size)
-$X/xpaset -p $T hips "${W}/wide[norder=2,proj=TAN,fov=170]"
+xpaset -p $T hips "${W}/wide[norder=2,proj=TAN,fov=170]"
 check "fov 360.5 clamped to TAN's 170" "$a" "$(size)"
-$X/xpaset -p $T hips "${W}/wide[norder=2,proj=ZEA]"
+xpaset -p $T hips "${W}/wide[norder=2,proj=ZEA]"
 a=$(size)
-$X/xpaset -p $T hips "${W}/wide[norder=2,proj=ZEA,fov=360]"
+xpaset -p $T hips "${W}/wide[norder=2,proj=ZEA,fov=360]"
 check "fov 360.5 clamped to ZEA's 360" "$a" "$(size)"
 
 echo "3. hips_pixel_cut"
-$X/xpaset -p $T scale mode minmax
-$X/xpaset -p $T hips "${FERMI}[norder=1]"
-check "scale mode user" "$($X/xpaget $T scale mode)" "user"
-check "limits from hips_pixel_cut" "$($X/xpaget $T scale limits)" "2e-09 8e-07"
-$X/xpaset -p $T scale mode minmax
-$X/xpaset -p $T hips "${W}/equ[norder=1]"
-check "no hips_pixel_cut: scale untouched" "$($X/xpaget $T scale mode)" "minmax"
+xpaset -p $T scale mode minmax
+xpaset -p $T hips "${FERMI}[norder=1]"
+check "scale mode user" "$(xpaget $T scale mode)" "user"
+check "limits from hips_pixel_cut" "$(xpaget $T scale limits)" "2e-09 8e-07"
+xpaset -p $T scale mode minmax
+xpaset -p $T hips "${W}/equ[norder=1]"
+check "no hips_pixel_cut: scale untouched" "$(xpaget $T scale mode)" "minmax"
 tcl 'set phpxopen(hipscut) 0' >/dev/null
-$X/xpaset -p $T hips "${FERMI}[norder=1]"
-check "pref off: scale untouched" "$($X/xpaget $T scale mode)" "minmax"
+xpaset -p $T hips "${FERMI}[norder=1]"
+check "pref off: scale untouched" "$(xpaget $T scale mode)" "minmax"
 tcl 'set phpxopen(hipscut) 1' >/dev/null
-$X/xpaset -p $T exit
-for i in $(seq 1 20); do [ "$($X/xpaaccess -n $T)" = 0 ] && break; nap; done
-rm -rf ~/$T.auto ~/$T.auto.dir
-PATH="$X:$PATH" $X/ds9 -title $T -hips "${FERMI}[norder=1]" -scale limits 1e-8 1e-7 >/dev/null 2>&1 &
-for i in $(seq 1 40); do [ "$($X/xpaaccess -n $T)" -ge 1 ] && break; nap; done
+xpaset -p $T exit
+for i in $(seq 1 20); do [ "$(xpaaccess -n $T)" = 0 ] && break; nap; done
+rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
+PATH="$X:$PATH" ds9 -title $T -hips "${FERMI}[norder=1]" -scale limits 1e-8 1e-7 >/dev/null 2>&1 &
+for i in $(seq 1 40); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
 for i in $(seq 1 40); do [ "$(size)" != "0 0" ] && break; nap; done
 nap; nap
-check "-scale limits after -hips wins" "$($X/xpaget $T scale limits)" "1e-08 1e-07"
-cat <<EOF | $X/xpaset $T tcl
+check "-scale limits after -hips wins" "$(xpaget $T scale limits)" "1e-08 1e-07"
+cat <<EOF | xpaset $T tcl
 set ::errs {}
 proc Error {m} {lappend ::errs \$m}
 EOF
@@ -146,5 +147,5 @@ tcl "set hipsopen(proj) tan" >/dev/null
 check "no initial view (equatorial copy has one): name" "$(dialog "$W/equ" "" HiPSOpenOK)" "$W/equ[proj=tan]"
 check "no errors" "$(tcl 'set ::errs')" ""
 
-$X/xpaset -p $T exit
+xpaset -p $T exit
 finish

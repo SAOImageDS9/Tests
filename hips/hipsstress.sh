@@ -18,32 +18,32 @@ ABELL=$TOP/Tests/hipsdata/Abell1763_irac1
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=127.0.0.1 \
   -addext "subjectAltName=IP:127.0.0.1" -keyout $W/key.pem -out $W/cert.pem 2>/dev/null
 mkdir $W/www
-for i in $(seq 1 $ROUNDS); do ln -s $FERMI $W/www/f$i; ln -s $ABELL $W/www/a$i; done
+for i in $(seq 1 $ROUNDS); do hlink $FERMI $W/www/f$i; hlink $ABELL $W/www/a$i; done
 HIPSSERVE_CERT=$W/cert.pem HIPSSERVE_KEY=$W/key.pem serve
 
 if [ -n "$GM" ]; then MENV="DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib"
 else MENV="MallocScribble=1 MallocPreScribble=1 MallocGuardEdges=1"; fi
-env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" $X/ds9 -title $T >$W/ds9.out 2>&1 &
+env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" ds9 -title $T >$W/ds9.out 2>&1 &
 PID=$!; DS9PID=$PID
-for i in $(seq 1 200); do [ "$($X/xpaaccess -n $T)" -ge 1 ] && break; nap; done
+for i in $(seq 1 200); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
 alive() { kill -0 $PID 2>/dev/null; }
 
 for i in $(seq 1 $ROUNDS); do
-  $X/xpaset -p $T hips "$U/f$i[norder=1,proj=tan,lon0=$((i*37%360)),lat0=10,fov=20]" || bad "load f$i"
-  for z in 2 4 8 16; do $X/xpaset -p $T zoom to $z; done
-  $X/xpaset -p $T pan to $((i*37%360+3)) 12 galactic
-  $X/xpaset -p $T hips "$U/a$i[norder=1,proj=tan]" || bad "load a$i"
-  for z in 4 8 16; do $X/xpaset -p $T zoom to $z; done
-  $X/xpaset -p $T hips "$U/slow/f$i[norder=2,proj=tan,lon0=$((i*53%360)),lat0=-20,fov=15]"
-  $X/xpaset -p $T zoom to 8; $X/xpaset -p $T pan to $((i*53%360+2)) -18 galactic
-  [ $((i%3)) = 0 ] && $X/xpaset -p $T hips cancel
-  $X/xpaset -p $T zoom to 16
+  xpaset -p $T hips "$U/f$i[norder=1,proj=tan,lon0=$((i*37%360)),lat0=10,fov=20]" || bad "load f$i"
+  for z in 2 4 8 16; do xpaset -p $T zoom to $z; done
+  xpaset -p $T pan to $((i*37%360+3)) 12 galactic
+  xpaset -p $T hips "$U/a$i[norder=1,proj=tan]" || bad "load a$i"
+  for z in 4 8 16; do xpaset -p $T zoom to $z; done
+  xpaset -p $T hips "$U/slow/f$i[norder=2,proj=tan,lon0=$((i*53%360)),lat0=-20,fov=15]"
+  xpaset -p $T zoom to 8; xpaset -p $T pan to $((i*53%360+2)) -18 galactic
+  [ $((i%3)) = 0 ] && xpaset -p $T hips cancel
+  xpaset -p $T zoom to 16
   if alive; then ok "round $i: $(grep -c . $W/log) requests so far"
   else bad "round $i: ds9 died"; break; fi
 done
 
 if alive; then
-  $X/xpaset -p $T exit
+  xpaset -p $T exit
   for i in $(seq 1 100); do alive || break; nap; done
   if alive; then bad "still running 30 s after exit"; kill $PID
   else wait $PID; rc=$?; [ $rc = 0 ] && ok "clean exit" || bad "exit status $rc"; fi

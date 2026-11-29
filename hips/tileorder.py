@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Check the HiPS tile layout conventions fitsy/hips.C relies on.
 
-usage: python -I tileorder.py <hips root> [order]
+usage: python tileorder.py <hips root> [order]
 
 1. In-tile pixel order: for each of the 8 flips/rotations of a tile,
    assemble the NESTED HEALPix map and score how well values match across

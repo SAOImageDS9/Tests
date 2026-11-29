@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Write small synthetic HiPS that exercise every FITS tile pixel type.
 
-usage: python -I mksynth.py <outdir>
+usage: python mksynth.py <outdir>
 
 Makes <outdir>/synth_<type>/ for BITPIX 8, 16, 32, 64 (integer, with
 BLANK and BSCALE/BZERO) and -32, -64 (float, with NaN): 16-px tiles at

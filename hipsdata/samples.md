@@ -8,7 +8,7 @@ tile is absent, so treat these as *partial* HiPS when testing (missing
 tiles -> NaN).
 
 The file list comes from `Tests/hips/hipslist.py`. The contents were
-checked with `Tests/hips/inspect.py`.
+checked with `Tests/hips/hipsinspect.py`.
 
 ## DSS2_red
 
