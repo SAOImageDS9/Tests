@@ -14,7 +14,7 @@ FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 # hcount <pattern>: matching header lines
 hcount() { hdr | grep -c "$1"; }
 
-rm -rf ~/$T.auto ~/$T.auto.dir ~/.$T
+rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir $DS9HOME/.$T
 PATH="$X:$PATH" ds9 -title $T >/dev/null 2>&1 &
 for i in $(seq 1 40); do [ "$(xpaget $T version 2>/dev/null)" != "" ] && break; nap; done
 

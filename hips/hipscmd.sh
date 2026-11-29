@@ -9,7 +9,7 @@ T=HiPSCmd
 FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 # check <name> <got> <want>
 
-rm -rf ~/$T.auto ~/$T.auto.dir
+rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
 echo "command line: -hips <dir>[norder=2]"
 PATH="$X:$PATH" ds9 -title $T -hips "${FERMI}[norder=2]" >/dev/null 2>&1 &
 for i in $(seq 1 40); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; perl -e 'select(undef,undef,undef,0.5)'; done

@@ -9,7 +9,7 @@ T=HiPSNet
 . Tests/hips/lib.sh
 FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 ABELL=$TOP/Tests/hipsdata/Abell1763_irac1
-CACHE=~/.$T/hips
+CACHE=$DS9HOME/.$T/hips
 # requests since the last mark: reqs [pattern]
 # save the current frame's image, to compare: shot <name>
 same() { "$PY" -c "

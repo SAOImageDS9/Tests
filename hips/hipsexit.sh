@@ -24,7 +24,7 @@ GM=/usr/lib/libgmalloc.dylib
 [ -f $GM ] && MENV="DYLD_INSERT_LIBRARIES=$GM" || MENV=
 
 for run in $(seq 1 $RUNS); do
-  T=HiPSExit$$_$run; rm -rf ~/$T.auto ~/$T.auto.dir ~/.$T
+  T=HiPSExit$$_$run; rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir $DS9HOME/.$T
   env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" ds9 -title $T >$W/ds9.$run.out 2>&1 &
   PID=$!; DS9PID=$PID
   for i in $(seq 1 200); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
@@ -44,6 +44,6 @@ for run in $(seq 1 $RUNS); do
     if [ $rc = 0 ]; then ok "run $run: exit 0 after $dt s ($inflight tiles fetched before exit)"
     else bad "run $run: exit status $rc after $dt s"; fi
   fi
-  rm -rf ~/$T.auto ~/$T.auto.dir ~/.$T
+  rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir $DS9HOME/.$T
 done
 finish

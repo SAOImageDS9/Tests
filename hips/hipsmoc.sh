@@ -14,7 +14,7 @@ menu() { tcl '$ds9(mb).analysis entrycget {HiPS Coverage} -state'; }
 # outline <file> <frame>: save the aux contours, in the MOC's frame
 outline() { tcl "\$current(frame) contour save aux {$1} wcs $2" >/dev/null; }
 
-rm -rf ~/.$T
+rm -rf $DS9HOME/.$T
 start
 
 echo "1. mocorder=K on a MOC file"

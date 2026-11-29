@@ -8,7 +8,7 @@
 
 T=HiPSID
 . Tests/hips/lib.sh
-CACHE=~/.$T/hips
+CACHE=$DS9HOME/.$T/hips
 # $CACHE is the ds9 cache: read here (grep, find, rm) and also
 # compared against the path ds9 reports. A native Windows build
 # prints C:/..., while the shell form is /cygdrive/c/... -- the same

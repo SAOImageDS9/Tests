@@ -21,7 +21,7 @@ print(v // 1000, (v % 1000) // 100)"; }
 
 "$PY" $H/mkcube.py $W >/dev/null
 C=$W/cube
-rm -rf ~/.$T
+rm -rf $DS9HOME/.$T
 start
 
 echo "1. load: the first frame, and the Cube dialog"

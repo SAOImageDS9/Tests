@@ -7,13 +7,13 @@
 # It sets TOP, X (bin), H (Tests/hips), PY and W (a new work directory),
 # and defines the tally (ok, bad, check, finish), ds9 and server helpers,
 # and a trap: however the suite ends (finish, a failed command, ^C), its
-# ds9, server and hub are stopped and W, ~/.$T and ds9's auto-backup
+# ds9, server and hub are stopped and W, $DS9HOME/.$T and ds9's auto-backup
 # files are removed. With KEEPFAIL set, W is kept when a check failed.
 #
 # The sample HiPS a suite reads stay named in the suite ($TOP/Tests/hipsdata/...):
 # Tests/hips.sh reads them there to skip a suite whose data is missing.
 
-# T names ds9's files too (never empty here: ~/.$T is a home directory)
+# T names ds9's files too (never empty here: $DS9HOME/.$T is a home directory)
 if [ -z "$T" ]; then
     echo "lib.sh: set T before sourcing it" >&2
     exit 2
@@ -42,6 +42,20 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/$(echo $T | tr A-Z a-z).XXXXXX")
 if command -v cygpath > /dev/null 2>&1; then
     W=$(cygpath -m "$W")
 fi
+# Where ds9 keeps its own files. On Windows that is %APPDATA%, not the
+# shell's home: ds9/library/utilshare.tcl GetAppDataHome, "the per-user
+# roaming app data dir, since HOME ... is not the recommended place for
+# an app to keep its own files". The suites read ds9's prefs, cache and
+# recent list, and clear its autosave files, so they have to look where
+# ds9 writes them: ~ here is C:/Users/<user> and holds none of it. The
+# -m form is what ds9 reports back, and Cygwin reads it too.
+# (The SAMP lockfile is different again -- GetSampHome uses USERPROFILE,
+# which is ~ -- so ~/.samp stays as it is.)
+DS9HOME=$HOME
+if [ -n "$APPDATA" ] && command -v cygpath > /dev/null 2>&1; then
+    DS9HOME=$(cygpath -m "$APPDATA")
+fi
+
 # A wedged ds9 stays registered but answers nothing, and xpaset/xpaget
 # then block for ever: one stuck call hangs the whole suite instead of
 # failing one check. Wrap them in timeout, so a stuck call gives up and
@@ -90,7 +104,7 @@ fi
 pass=0; fail=0
 DS9PID=; SRV=; HUB=
 # a crashed or killed earlier run leaves these (AGENTS.md)
-rm -rf ~/.$T ~/$T.auto ~/$T.auto.dir
+rm -rf $DS9HOME/.$T $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
 
 ok()  { pass=$((pass+1)); echo "  ok   $*"; }
 bad() { fail=$((fail+1)); echo "  FAIL $*"; }
@@ -148,7 +162,7 @@ opened() { for i in $(seq 1 40); do [ "$(tcl 'grab current')" = "$1" ] && break;
 # its environment, its output goes to DS9OUT (default nowhere), and it
 # gets DS9WAIT naps to register (default 40).
 start() {
-    rm -rf ~/$T.auto ~/$T.auto.dir
+    rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
     env $DS9ENV PATH="$X:$PATH" ds9 -title $T "$@" >${DS9OUT:-/dev/null} 2>&1 &
     DS9PID=$!
     for i in $(seq 1 ${DS9WAIT:-40}); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
@@ -186,7 +200,7 @@ hipscleanup() {
     else
 	rm -rf "$W"
     fi
-    [ -n "$T" ] && rm -rf ~/.$T ~/$T.auto ~/$T.auto.dir
+    [ -n "$T" ] && rm -rf $DS9HOME/.$T $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
     exit $rc
 }
 trap hipscleanup EXIT

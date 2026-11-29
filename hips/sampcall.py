@@ -24,7 +24,9 @@ with open(lock) as f:
             k, v = line.split("=", 1)
             params[k] = v
 
-cli = SAMPIntegratedClient(name="hipstest")
+# addr: as for the hub -- keep the callback server on the loopback, so
+# the hub does not pay the same failed v6 attempts calling back.
+cli = SAMPIntegratedClient(name="hipstest", addr='127.0.0.1')
 cli.connect(hub_params=params)
 try:
     target = None

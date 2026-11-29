@@ -86,7 +86,7 @@ mark
 xpaset -p $T hips "$U/multi[norder=0,format=jpeg]"
 check "order 0 jpeg: jpg tiles only (no Moc.fits: all 12 asked, 11 there)" "$(grep -c 'Npix' $W/log)/$(grep -c 'Npix[0-9]*\.jpg' $W/log)/$(grep -c '^200 .*Npix' $W/log)/$(src)" "12/12/11/from jpg tiles"
 # deep window: zoomed in, order 1 tiles, still png
-rm -rf ~/.$T/hips
+rm -rf $DS9HOME/.$T/hips
 xpaset -p $T hips "$U/multi[norder=0,format=png,proj=tan,lon0=45,lat0=30,fov=40]"
 mark
 xpaset -p $T zoom to 8
@@ -101,7 +101,7 @@ check "png 404 then fits: Npix3.fits asked for" "$(grep -c '^200 /fmix/Norder0/D
 # an unusable (truncated) Allsky is not kept, nor asked for again
 cp -R $M $W/www/badsky
 head -c 100 $M/Norder1/Allsky.png > $W/www/badsky/Norder1/Allsky.png
-d=~/.$T/hips/127.0.0.1_$(cat $W/port)/badsky/Norder1
+d=$DS9HOME/.$T/hips/127.0.0.1_$(cat $W/port)/badsky/Norder1
 mark
 xpaset -p $T hips "$U/badsky[format=png]"
 check "truncated Allsky.png: not cached, remembered" "$(ls $d/Allsky.png 2>/dev/null | wc -l | tr -d ' ')/$(ls -a $d | grep -c '^.noallsky.png$')" "0/1"

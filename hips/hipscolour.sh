@@ -23,7 +23,7 @@ channels() {
 
 "$PY" $H/mkpng.py $W >/dev/null
 # references: each channel as its own FITS HiPS, at order 0 and 1
-rm -rf ~/.$T
+rm -rf $DS9HOME/.$T
 start
 for o in 0 1; do
     for c in r g b; do xpaset -p $T hips "$W/pc$c[norder=$o]"; shot ref$o$c; done
