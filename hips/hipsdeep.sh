@@ -65,6 +65,14 @@ check "all-sky (MOL) never goes deep" "$(order)" "map"
 
 echo "3. remote: the visible tiles are fetched in the background"
 mkdir -p $W/www; hlink $ABELL $W/www/abell
+# How long a /crawl/ tile takes to arrive. Sections 5 and 5a read
+# ds9 state while tiles are still in flight, so the margin they have
+# is this minus the XPA round trips it takes to get there -- about
+# five of them, and a round trip is 0.1-0.2 s on Windows against
+# almost nothing on a Mac. At the original 1 s the checks below read
+# 0, 1 or 2 tiles already in from one run to the next; 3 s leaves
+# room on either. The waits that follow a cancel are derived from it.
+export HIPSSERVE_CRAWL=${CRAWL:=3}
 serve
 xpaset -p $T hips "$U/abell[$V]"
 check "starts at the quick look" "$(order)" "map"
@@ -121,7 +129,7 @@ r0=$(tcl 'set hipsdeep(refreshes)')
 started=$(tcl 'set r [expr {$hipsdeep(done)+$hipsdeep(running)}]; HiPSCancelCmd; set r')
 check "hips cancel: status 0" "$(xpaget $T hips status)" "0"
 check "  the status line is gone" "$(tcl 'HiPSDeepStatusShown')" "0"
-sleep 3
+sleep $((CRAWL + 2))
 check "  only the requests started before it were made (of 8)" "$(grep -c 'Norder' $W/log)" "$started"
 check "  no redraw when they arrive" "$(tcl 'set hipsdeep(refreshes)')" "$r0"
 xpaset -p $T saveimage png $W/after.png
@@ -132,7 +140,7 @@ nap
 check "a new view fetches again, the line is back" "$(tcl 'HiPSDeepStatusShown')" "1"
 tcl '$ds9(image).hipsdeep.cancel invoke' >/dev/null
 check "  its Cancel button: status 0" "$(xpaget $T hips status)/$(tcl 'HiPSDeepStatusShown')" "0/0"
-sleep 2
+sleep $((CRAWL + 1))
 xpaset -p $T hips cancel
 check "  hips cancel when idle: nothing to do" "$(xpaget $T hips status)" "0"
 tcl 'set hipsnet(parallel) 6' >/dev/null

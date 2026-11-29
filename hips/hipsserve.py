@@ -8,7 +8,8 @@ on 127.0.0.1 that it writes to <portfile>. Each GET is logged to
 <logfile> as "<code> <path>". Path prefixes:
   /redirect/...  302 to the same path without the prefix
   /slow/...      as without it, after 0.2 s
-  /crawl/...     as without it, after 1 s
+  /crawl/...     as without it, after HIPSSERVE_CRAWL seconds (1 by
+                 default)
   /half/...      properties as without it, anything else 503 (a broken
                  server whose properties name a mirror)
   /nodeep/...    as without it, but 503 for tiles of order 3 and up (a
@@ -50,6 +51,11 @@ def log(code, path):
 
 
 conndelay = float(os.environ.get("HIPSSERVE_CONNDELAY", "0"))
+# /crawl/ delay: how long a tile takes to arrive. A test that reads
+# ds9 state while tiles are still in flight races this against its
+# own XPA round trips, which are not free (0.1-0.2 s on Windows),
+# so such a test raises it to buy itself a margin.
+crawldelay = float(os.environ.get("HIPSSERVE_CRAWL", "1.0"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -146,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
         if path.startswith("/crawl/"):
-            time.sleep(1.0)
+            time.sleep(crawldelay)
             path = path[len("/crawl"):]
         if path.startswith("/slow/"):
             time.sleep(0.2)
