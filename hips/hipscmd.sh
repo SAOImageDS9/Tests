@@ -42,7 +42,9 @@ case "$r" in *"Unable to load HiPS"*"deeper than hips_order"*) ok "too deep: $(e
 
 echo "HiPS options elsewhere are refused, not ignored"
 # err <spec>: the load's error, from Unable to load on
-err() { xpaset -p $T fits "$1" 2>&1 | sed 's/.*Unable to load/Unable to load/; s/ (DS9:.*//; s|/[^ ]*/||'; }
+# (the directory is anything up to the last slash: a leading /[^ ]*/
+# would leave the drive behind on Windows, C:/dir/img.fits -> C:img.fits)
+err() { xpaset -p $T fits "$1" 2>&1 | sed 's/.*Unable to load/Unable to load/; s/ (DS9:.*//; s|[^ ]*/||'; }
 check "norder= on an image" "$(err "$W/img.fits[norder=2]")" "Unable to load fits  img.fits[norder=2]: norder= is for a HiPS (the hips command)"
 check "slice= on a HEALPix table" "$(err "$TOP/Tests/fits/wmap.fits[slice=2]")" "Unable to load fits  wmap.fits[slice=2]: slice= is for a HiPS (the hips command)"
 check "format= on a HEALPix table" "$(err "$TOP/Tests/fits/wmap.fits[format=png]")" "Unable to load fits  wmap.fits[format=png]: format= is for a HiPS (the hips command)"
