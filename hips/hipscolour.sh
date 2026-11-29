@@ -110,7 +110,8 @@ cov=""; for c in red green blue; do xpaset -p $T rgb channel $c; cov="$cov $(xpa
 check "on from green: on in every channel" "$cov" " yes yes yes"
 check "  drawn once, in red" "$(aux red)/$(aux green)/$(aux blue)" "1/0/0"
 xpaset -p $T backup $W/c.bck
-check "  the backup restores it" "$(grep -c 'HiPSRestore.* 0$' $W/c.bck)" "1"
+# the backup is written by ds9, so its lines end CRLF here
+check "  the backup restores it" "$(tr -d '\r' < $W/c.bck | grep -c 'HiPSRestore.* 0$')" "1"
 xpaset -p $T hips coverage no
 check "off from blue" "$(xpaget $T hips coverage)/$(aux red)" "no/0"
 xpaset -p $T hips coverage yes
