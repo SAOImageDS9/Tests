@@ -119,10 +119,13 @@ check "then cancel: nothing" "$r" ""
 dialog "$FERMI" 'set ::lab $hpxed(orderlabel)' 'set hpxed(ok) 0' >/dev/null
 check "automatic label" "$(tcl 'set ::lab')" \
     "Automatic (Order 3: NSIDE 512, Allsky, 12 MB)"
+# DSS2 red's reduced Allsky is a gzip stream named .fits (see
+# hipsload.sh): readable, so Automatic is offered and starts there
+# rather than on the order's 512-px tiles.
 dialog "$TOP/Tests/hipsdata/DSS2_red" 'set ::lab $hpxed(orderlabel); set ::st [.hipsopen.data.order.m entrycget Automatic* -state]' 'set hpxed(ok) 0' >/dev/null
-check "DSS2: Automatic disabled" "$(tcl 'set ::st')" "disabled"
-check "DSS2: starts at the smallest order" "$(tcl 'set ::lab')" \
-    "Order 3: NSIDE 4096, $(ls $TOP/Tests/hipsdata/DSS2_red/Norder3/Dir*/Npix*.fits | wc -l | tr -d ' ')/768 tiles, 768 MB, Allsky unreadable"
+check "DSS2: Automatic offered" "$(tcl 'set ::st')" "normal"
+check "DSS2: starts at the reduced Allsky" "$(tcl 'set ::lab')" \
+    "Automatic (Order 3: NSIDE 512, reduced Allsky, 12 MB)"
 
 echo "3. refused before the dialog"
 mkdir -p $W/webp

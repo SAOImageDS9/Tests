@@ -91,9 +91,17 @@ sed 's/^hips_tile_format.*/hips_tile_format = webp/' $FERMI/properties > $W/webp
 expect_error "no readable tile format" "$W/webp" "no FITS, PNG or JPEG tiles"
 expect_error "order deeper than hips_order" "${FERMI}[norder=4]" "deeper than hips_order"
 expect_error "order with no data here" "${DSS}[norder=2]" "no fits tiles or Allsky at order 2"
-# IRSA's DSS2 red Norder3/Allsky.fits is truncated (4932972 of 6417216
-# bytes), and the local copy has no order 0-2 tiles
-expect_error "truncated Allsky named" "${DSS}" "Allsky.fits is unreadable"
+# IRSA serves DSS2 red's Norder3/Allsky.fits as a gzip stream under that
+# name -- 4932972 bytes that unpack to the 6417216-byte FITS it claims to
+# be, not a truncated one -- and ds9 reads it like any other gzipped FITS.
+# The local copy has no order 0-2 tiles, so order 3 is where it lands.
+echo "hipsload {${DSS}} $W/a.txt" | xpaset $T tcl >/dev/null 2>&1
+check "gzipped Allsky (DSS2 red)" "$(sed 's/ rc=.*//' $W/a.txt)" "2560 2560"
+# one that really cannot be read: the same Allsky cut short
+mkdir -p $W/badsky/Norder3
+cp $DSS/properties $W/badsky/
+head -c 100000 $DSS/Norder3/Allsky.fits > $W/badsky/Norder3/Allsky.fits
+expect_error "truncated Allsky named" "$W/badsky" "Allsky.fits is unreadable"
 expect_error "map too large" "${DSS}[norder=9]" "larger than the limit"
 expect_error "not a HiPS" "$TOP/Tests/hipsdata" "can't read"
 # options: order= is only the HEALPix ordering, and an option the
