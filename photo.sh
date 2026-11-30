@@ -106,6 +106,19 @@ WaitDS9 () {
     done
 }
 
+# wait for the current frame to have an image
+WaitImage () {
+    i=1
+    while [ "$i" -le 50 ]; do
+	sz=`xpaget DS9Test fits size`
+	if [ -n "$sz" -a "$sz" != "0 0" ]; then
+	    break
+	fi
+	sleep .2
+	i=`expr $i + 1`
+    done
+}
+
 # quit ds9 and wait for it to go away
 QuitDS9 () {
     xpaset -p DS9Test quit
@@ -427,6 +440,10 @@ echo ".. command line"
 echo "..  -png"
 ds9 -title DS9Test -png photo/avm.png &
 WaitDS9
+# xpa registers before the command line is processed, and requests are
+# serviced during the load; wait for the image or the load's centring
+# undoes the first pan
+WaitImage
 AVMCheck "command line"
 QuitDS9
 
