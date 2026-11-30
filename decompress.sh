@@ -20,7 +20,10 @@ fi
 X="xpaset"
 G="xpaget"
 D=DS9Test
-O=$(mktemp -d "${TMPDIR:-/tmp}/decompress.XXXXXX")
+# macOS sets TMPDIR with a trailing /, which would leave a // in $O that
+# ds9 collapses when it echoes a path back
+TD=${TMPDIR:-/tmp}
+O=$(mktemp -d "${TD%/}/decompress.XXXXXX")
 if command -v cygpath > /dev/null 2>&1; then
     O=$(cygpath -m "$O")
 fi
@@ -69,7 +72,8 @@ squeeze() {
 }
 has_zip() { [[ " $ZIPS " == *" $1 "* ]]; }
 # temp dirs ds9 made since this run started
-newtmp() { find "$TMPD" -maxdepth 1 -type d -name 'ds9[0-9]*' -newer $O/start 2>/dev/null | wc -l | tr -d ' '; }
+# trailing / so find descends when the tmpdir is a symlink (/tmp on macOS)
+newtmp() { find "$TMPD/" -maxdepth 1 -type d -name 'ds9[0-9]*' -newer $O/start 2>/dev/null | wc -l | tr -d ' '; }
 
 echo
 echo "*** decompress.sh ***"
