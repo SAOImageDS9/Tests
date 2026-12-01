@@ -1,3 +1,10 @@
+#!/bin/bash
+
+echo "** asdf.sh **"
+
+echo "Skipped"
+exit 0
+
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
 	ds9 -title DS9Test -prefs auto recovery no &

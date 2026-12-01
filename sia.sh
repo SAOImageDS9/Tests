@@ -13,7 +13,7 @@ doit () {
 }
 
 echo
-echo "*** command.sh ***"
+echo "*** sia.sh ***"
 
 tt="-sia cxc -header"
 testit "$tt"

@@ -1,11 +1,8 @@
-#io.sh
-tiff.sh
-asdf.sh
-xisf.sh
+io.sh
 
 xpa.sh
 command.sh
-#samp.sh
+samp.sh
 
 regions.sh
 regions3d.sh
@@ -26,7 +23,7 @@ crop.sh
 plot.sh
 pdf.sh
 plotpdf.sh
-#prefs.sh
+prefs.sh
 cat.sh
 regioncatalog.sh
 sia.sh

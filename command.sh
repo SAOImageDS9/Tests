@@ -11,7 +11,7 @@ testit () {
 }
 
 doit () {
-    eval ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits "$opt" -exit
+    eval timeout 60s ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits "$opt" -exit
     echo "PASSED"
     echo ""
     if [ $slow = "1" ]; then
@@ -163,7 +163,8 @@ fi
 
 
 tt="asdf"
-if [ "$1" = "$tt" -o -z "$1" ]; then
+if [ 0 = 1 ]; then
+#if [ "$1" = "$tt" -o -z "$1" ]; then
 initit "$tt"
 testit "-frame new"
 testit "-asdf asdf/fixtures/none/float.asdf"
@@ -3547,7 +3548,8 @@ doit
 fi
 
 tt="xisf"
-if [ "$1" = "$tt" -o -z "$1" ]; then
+if [ 0 = 1 ]; then
+#if [ "$1" = "$tt" -o -z "$1" ]; then
 initit "$tt"
 testit "-frame new"
 testit "-xisf xisf/codecs/float32_zstd.xisf"

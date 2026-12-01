@@ -1,33 +1,32 @@
 echo "Prefs Tests"
 
+HOME=/tmp/ds9_prefs/home
+
+mkdir -p $HOME
+
 doit() {
-    if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test -prefs auto recovery no &
 
-	i=1
-	while [ "$i" -le 10 ]; do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
+ 	timeout 10s ds9 -title DS9Test -prefs auto recovery no -exit
 
-	    i=`expr $i + 1`
-	done
+    if test $? -ne 0
+    then
+        printf "FAILED\n"
+    else
+        printf "PASSED\n"
     fi
 }
 
 echo
 echo "*** prefs.sh ***"
 
-rm -rf ~/.ds9
+rm -rf ${HOME}.ds9
 
 for f in prefs/*.prf
 do
-echo "Testing $f"
-rm -f ~/.ds9.prf
-cp $f ~/.ds9.prf
+rm -f ${HOME}.ds9.prf
+cp $f ${HOME}.ds9.prf
+printf "%s ... " $f
 doit
-xpaset -p DS9Test exit
-rm -f ~/.ds9.prf
-echo "PASSED"
+rm -f ${HOME}.ds9.prf
 done
+
