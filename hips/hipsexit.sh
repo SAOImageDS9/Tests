@@ -25,7 +25,7 @@ GM=/usr/lib/libgmalloc.dylib
 
 for run in $(seq 1 $RUNS); do
   T=HiPSExit$$_$run; rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir $DS9HOME/.$T
-  env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" ds9 -title $T >$W/ds9.$run.out 2>&1 &
+  env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" ds9 -title $T -prefs auto recovery no >$W/ds9.$run.out 2>&1 &
   PID=$!; DS9PID=$PID
   for i in $(seq 1 200); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
   # deep tiles come in the background, 0.2 s each (/slow/); exit while they do

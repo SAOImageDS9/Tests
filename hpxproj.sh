@@ -6,7 +6,7 @@ StartDS9 () {
 	# that point then compared two empty readbacks and reported
 	# PASSED -- so a killed ds9 looked like a clean run. 30m still
 	# guards against a wedged ds9 but never fires in a normal one.
-	timeout 30m ds9 -title DS9Test &
+	timeout 30m ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]

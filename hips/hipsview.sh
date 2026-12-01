@@ -104,7 +104,7 @@ tcl 'set phpxopen(hipscut) 1' >/dev/null
 xpaset -p $T exit
 for i in $(seq 1 20); do [ "$(xpaaccess -n $T)" = 0 ] && break; nap; done
 rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
-PATH="$X:$PATH" ds9 -title $T -hips "${FERMI}[norder=1]" -scale limits 1e-8 1e-7 >/dev/null 2>&1 &
+PATH="$X:$PATH" ds9 -title $T -prefs auto recovery no -hips "${FERMI}[norder=1]" -scale limits 1e-8 1e-7 >/dev/null 2>&1 &
 for i in $(seq 1 40); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
 for i in $(seq 1 40); do [ "$(size)" != "0 0" ] && break; nap; done
 nap; nap

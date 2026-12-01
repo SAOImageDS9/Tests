@@ -4,7 +4,7 @@ echo "*** analysis.sh ***"
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]
 then
-    ds9 -title DS9Test &
+    ds9 -title DS9Test -prefs auto recovery no &
 fi
 
 i=1

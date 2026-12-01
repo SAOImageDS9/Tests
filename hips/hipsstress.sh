@@ -23,7 +23,7 @@ HIPSSERVE_CERT=$W/cert.pem HIPSSERVE_KEY=$W/key.pem serve
 
 if [ -n "$GM" ]; then MENV="DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib"
 else MENV="MallocScribble=1 MallocPreScribble=1 MallocGuardEdges=1"; fi
-env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" ds9 -title $T >$W/ds9.out 2>&1 &
+env SSL_CERT_FILE=$W/cert.pem $MENV PATH="$X:$PATH" ds9 -title $T -prefs auto recovery no >$W/ds9.out 2>&1 &
 PID=$!; DS9PID=$PID
 for i in $(seq 1 200); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
 alive() { kill -0 $PID 2>/dev/null; }

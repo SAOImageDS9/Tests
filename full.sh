@@ -3,7 +3,7 @@ StartDS9 () {
 	# 30m, not a couple of minutes: the bound guards against a wedged
 	# ds9, and a suite that outlives it loses ds9 mid-run, after which
 	# checks that compare two empty readbacks report PASSED (hpxproj.sh).
-	timeout 30m ds9 -title DS9Test &
+	timeout 30m ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -55,7 +55,7 @@ do
     if [ $slow = "1" ]; then
 	opt="$opt -sleep 1"
     fi
-    timeout 10s ds9 -title DS9Test $opt -exit
+    timeout 10s ds9 -title DS9Test -prefs auto recovery no $opt -exit
 done
 echo "PASSED"
 fi
@@ -71,7 +71,7 @@ do
     if [ $slow = "1" ]; then
 	opt="$opt -sleep 1"
     fi
-    cat $f | timeout 10s ds9 -title DS9Test $opt -exit
+    cat $f | timeout 10s ds9 -title DS9Test -prefs auto recovery no $opt -exit
 done
 
 echo "PASSED"
@@ -91,7 +91,7 @@ do
 	opt="$opt -sleep 1"
     fi
     opt="$opt -frame delete"
-    timeout 10s ds9 -title DS9Test $opt -exit
+    timeout 10s ds9 -title DS9Test -prefs auto recovery no $opt -exit
 done
 
 echo "PASSED"

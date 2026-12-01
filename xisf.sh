@@ -15,7 +15,7 @@
 
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test &
+	ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -112,7 +112,7 @@ fi
 for f in $files
 do
     echo " ${f#$where/}"
-    $tmout ds9 -title DS9Test -xisf $f -sleep .1 -exit > /dev/null 2>&1
+    $tmout ds9 -title DS9Test -prefs auto recovery no -xisf $f -sleep .1 -exit > /dev/null 2>&1
 done
 echo "PASSED"
 fi

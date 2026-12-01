@@ -16,7 +16,7 @@ KillIt () {
 
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test &
+	ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -47,25 +47,25 @@ if [ "$1" = "command" -o  -z "$1" ]; then
 echo "Testing Command Line File"
 
 echo " -mosaicimage"
-ds9 -title DS9Test -mosaicimage mosaic/mosaicimage.fits &
+ds9 -title DS9Test -prefs auto recovery no -mosaicimage mosaic/mosaicimage.fits &
 KillIt
 echo " -mosaicimage wcs"
-ds9 -title DS9Test -mosaicimage wcs mosaic/mosaicimage.fits &
+ds9 -title DS9Test -prefs auto recovery no -mosaicimage wcs mosaic/mosaicimage.fits &
 KillIt
 echo " -mosaicimagewcs"
-ds9 -title DS9Test -mosaicimagewcs mosaic/mosaicimage.fits &
+ds9 -title DS9Test -prefs auto recovery no -mosaicimagewcs mosaic/mosaicimage.fits &
 KillIt
 echo " -mosaicimage iraf"
-ds9 -title DS9Test -mosaicimage iraf mosaic/mosaicimage.fits &
+ds9 -title DS9Test -prefs auto recovery no -mosaicimage iraf mosaic/mosaicimage.fits &
 KillIt
 echo " -mosaicimageiraf"
-ds9 -title DS9Test -mosaicimageiraf mosaic/mosaicimage.fits &
+ds9 -title DS9Test -prefs auto recovery no -mosaicimageiraf mosaic/mosaicimage.fits &
 KillIt
 echo " -mosaicimage wfpc2"
-ds9 -title DS9Test -mosaicimage wfpc2 mosaic/hst.fits &
+ds9 -title DS9Test -prefs auto recovery no -mosaicimage wfpc2 mosaic/hst.fits &
 KillIt
 echo " -mosaicimagewfpc2"
-ds9 -title DS9Test -mosaicimagewfpc2 mosaic/hst.fits &
+ds9 -title DS9Test -prefs auto recovery no -mosaicimagewfpc2 mosaic/hst.fits &
 KillIt
 
 echo "PASSED"
@@ -76,25 +76,25 @@ if [ "$1" = "stdin" -o  -z "$1" ]; then
 echo "Testing Stdin File"
 
 echo " -mosaicimage"
-cat mosaic/mosaicimage.fits | ds9 -title DS9Test -mosaicimage -&
+cat mosaic/mosaicimage.fits | ds9 -title DS9Test -prefs auto recovery no -mosaicimage -&
 KillIt
 echo " -mosaicimage wcs"
-cat mosaic/mosaicimage.fits | ds9 -title DS9Test -mosaicimage wcs -&
+cat mosaic/mosaicimage.fits | ds9 -title DS9Test -prefs auto recovery no -mosaicimage wcs -&
 KillIt
 echo " -mosaicimagewcs"
-cat mosaic/mosaicimage.fits | ds9 -title DS9Test -mosaicimagewcs -&
+cat mosaic/mosaicimage.fits | ds9 -title DS9Test -prefs auto recovery no -mosaicimagewcs -&
 KillIt
 echo " -mosaicimage iraf"
-cat mosaic/mosaicimage.fits | ds9 -title DS9Test -mosaicimage iraf -&
+cat mosaic/mosaicimage.fits | ds9 -title DS9Test -prefs auto recovery no -mosaicimage iraf -&
 KillIt
 echo " -mosaicimageiraf"
-cat mosaic/mosaicimage.fits | ds9 -title DS9Test -mosaicimageiraf -&
+cat mosaic/mosaicimage.fits | ds9 -title DS9Test -prefs auto recovery no -mosaicimageiraf -&
 KillIt
 echo " -mosaicimage wfpc2"
-cat mosaic/hst.fits | ds9 -title DS9Test -mosaicimage wfpc2 -&
+cat mosaic/hst.fits | ds9 -title DS9Test -prefs auto recovery no -mosaicimage wfpc2 -&
 KillIt
 echo " -mosaicimagewfpc2"
-cat mosaic/hst.fits | ds9 -title DS9Test -mosaicimagewfpc2 -&
+cat mosaic/hst.fits | ds9 -title DS9Test -prefs auto recovery no -mosaicimagewfpc2 -&
 KillIt
 
 echo "PASSED"
@@ -112,7 +112,7 @@ if [ $slow = "1" ]; then
     opt="$opt -sleep 1"
 fi
 opt="$opt -frame delete -sleep .1"
-eval ds9 -title DS9Test -tile -mosaicimage mosaic/mosaicimage.fits "$opt" -exit
+eval ds9 -title DS9Test -prefs auto recovery no -tile -mosaicimage mosaic/mosaicimage.fits "$opt" -exit
 
 echo " -mosaicimage wcs"
 opt=""
@@ -122,7 +122,7 @@ if [ $slow = "1" ]; then
     opt="$opt -sleep 1"
 fi
 opt="$opt -frame delete -sleep .1"
-eval ds9 -title DS9Test -tile -mosaicimage wcs mosaic/mosaicimage.fits "$opt" -exit
+eval ds9 -title DS9Test -prefs auto recovery no -tile -mosaicimage wcs mosaic/mosaicimage.fits "$opt" -exit
 
 echo " -mosaicimagewcs"
 opt=""
@@ -132,7 +132,7 @@ if [ $slow = "1" ]; then
     opt="$opt -sleep 1"
 fi
 opt="$opt -frame delete -sleep .1"
-eval ds9 -title DS9Test -tile -mosaicimagewcs mosaic/mosaicimage.fits "$opt" -exit
+eval ds9 -title DS9Test -prefs auto recovery no -tile -mosaicimagewcs mosaic/mosaicimage.fits "$opt" -exit
 
 echo "PASSED"
 fi

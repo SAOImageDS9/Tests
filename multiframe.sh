@@ -16,7 +16,7 @@ KillIt () {
 
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test &
+	ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -55,7 +55,7 @@ echo "Testing Command Line File"
 for f in $where/*.$ext
 do
     echo " ${f#$where/}"
-    ds9 -title DS9Test -$what $f &
+    ds9 -title DS9Test -prefs auto recovery no -$what $f &
     KillIt
 done
 
@@ -69,7 +69,7 @@ echo "Testing Stdin File"
 for f in $where/*.$ext
 do
     echo " ${f#$where/}"
-    cat $f | ds9 -title DS9Test -$what - &
+    cat $f | ds9 -title DS9Test -prefs auto recovery no -$what - &
     KillIt
 done
 

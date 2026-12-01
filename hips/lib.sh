@@ -163,7 +163,7 @@ opened() { for i in $(seq 1 40); do [ "$(tcl 'grab current')" = "$1" ] && break;
 # gets DS9WAIT naps to register (default 40).
 start() {
     rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
-    env $DS9ENV PATH="$X:$PATH" ds9 -title $T "$@" >${DS9OUT:-/dev/null} 2>&1 &
+    env $DS9ENV PATH="$X:$PATH" ds9 -title $T -prefs auto recovery no "$@" >${DS9OUT:-/dev/null} 2>&1 &
     DS9PID=$!
     for i in $(seq 1 ${DS9WAIT:-40}); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
     [ -n "$ERRS" ] && errors

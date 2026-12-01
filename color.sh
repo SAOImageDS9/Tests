@@ -110,7 +110,7 @@ fi
 
 if [ "$(xpaaccess "$title")" = no ]; then
     printf 'Starting %s...' "$title"
-    "$ds9_bin" -title "$title" -tcl >/dev/null 2>&1 &
+    "$ds9_bin" -title "$title" -prefs auto recovery no -tcl >/dev/null 2>&1 &
     started=1
 
     count=0

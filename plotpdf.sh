@@ -5,7 +5,7 @@ title=DS9Test
 
 echo "Starting DS9..."
 if [ `xpaaccess ${title}` = no ]; then
-    ds9 -title ${title} -title ${title} -tcl&
+    ds9 -title ${title} -title ${title} -prefs auto recovery no -tcl&
 
     i=1
     while [ "$i" -le 10 ]

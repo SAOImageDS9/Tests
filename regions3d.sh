@@ -72,7 +72,7 @@ echo "*** regions3d.sh ***"
 
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -3d -3d vp 45 30&
+    ds9 -title DS9Test -prefs auto recovery no -3d -3d vp 45 30&
 
     i=1
     while [ "$i" -le 10 ]

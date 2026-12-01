@@ -31,7 +31,7 @@ fi
 launch() {
     $X -p $D exit 2>/dev/null
     for i in $(seq 1 300); do xpaaccess $D 2>/dev/null | grep -q yes || break; sleep 0.1; done
-    (nohup ds9 -title $D "$@" > $O/ds9.log 2>&1 &)
+    (nohup ds9 -title $D -prefs auto recovery no "$@" > $O/ds9.log 2>&1 &)
     for i in $(seq 1 600); do xpaaccess $D 2>/dev/null | grep -q yes && break; sleep 0.1; done
 }
 quit() {

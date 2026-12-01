@@ -39,84 +39,84 @@ echo "Starting..."
 tt="none"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -view colorbar no&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no&
 testit
 fi
 
 tt="cbh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete &
+ds9 -title DS9Test -prefs auto recovery no -frame delete &
 testit
 fi
 
 tt="cbv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -colorbar vertical&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical&
 testit
 fi
 
 tt="cbhgrh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -view graph horizontal yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -view graph horizontal yes&
 testit
 fi
 
 tt="cbhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -view graph vertical yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -view graph vertical yes&
 testit
 fi
 
 tt="cbhgrhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -view graph horizontal yes -view graph vertical yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -view graph horizontal yes -view graph vertical yes&
 testit
 fi
 
 tt="cbvgrh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -colorbar vertical -view graph horizontal yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical -view graph horizontal yes&
 testit
 fi
 
 tt="cbvgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -colorbar vertical  -view graph vertical yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical  -view graph vertical yes&
 testit
 fi
 
 tt="cbvgrhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -colorbar vertical -view graph horizontal yes -view graph vertical yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical -view graph horizontal yes -view graph vertical yes&
 testit
 fi
 
 tt="grh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -view colorbar no -view graph horizontal yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no -view graph horizontal yes&
 testit
 fi
 
 tt="grv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -view colorbar no -view graph vertical yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no -view graph vertical yes&
 testit
 fi
 
 tt="grhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -frame delete -view colorbar no -view graph horizontal yes -view graph vertical yes&
+ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no -view graph horizontal yes -view graph vertical yes&
 testit
 fi
 

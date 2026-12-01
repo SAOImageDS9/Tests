@@ -25,7 +25,7 @@ head -c $((2880+1048576-40000)) $W/pad/f512_nopad.fits > $W/pad/trunc.fits
 
 start() {
   T=HiPSPad$$_$RANDOM; rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
-  PATH="$X:$PATH" ds9 -title $T >/dev/null 2>&1 & pid=$!; DS9PID=$pid
+  PATH="$X:$PATH" ds9 -title $T -prefs auto recovery no >/dev/null 2>&1 & pid=$!; DS9PID=$pid
   for i in $(seq 1 40); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; nap; done
   echo "source $TOP/Tests/hips/padtest.tcl" | xpaset $T tcl
 }

@@ -21,7 +21,7 @@ KillIt () {
 DoCmd () {
     echo "$1"
     shmid=`shmload -q $2`
-    ds9 -title DS9Test -scale $5 -scale mode $6 -shm $3 shmid $shmid $4 &
+    ds9 -title DS9Test -prefs auto recovery no -scale $5 -scale mode $6 -shm $3 shmid $shmid $4 &
     KillIt
     ipcrm -m $shmid
 }
@@ -30,7 +30,7 @@ DoSCmd () {
     echo "$1"
     shmid1=`shmload -q $2`
     shmid2=`shmload -q $3`
-    ds9 -title DS9Test -scale $6 -scale mode $7 -shm $4 shmid $shmid1 $shmid2 $5 &
+    ds9 -title DS9Test -prefs auto recovery no -scale $6 -scale mode $7 -shm $4 shmid $shmid1 $shmid2 $5 &
     KillIt
     ipcrm -m $shmid1
     ipcrm -m $shmid2
@@ -120,7 +120,7 @@ echo "XPA Shm Tests"
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]
 then
-    ds9 -title DS9Test &
+    ds9 -title DS9Test -prefs auto recovery no &
 fi
 
 i=1

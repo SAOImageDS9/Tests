@@ -61,13 +61,13 @@ testit () {
 }
 
 doit () {
-    eval ds9 -title DS9Test -tile -array $1 "$opt" -exit
+    eval ds9 -title DS9Test -prefs auto recovery no -tile -array $1 "$opt" -exit
     echo "PASSED"
 }
 
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test &
+	ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -99,107 +99,107 @@ if [ "$1" = "command" -o  -z "$1" ]; then
 echo "Testing Command File"
 
 echo ".. char"
-ds9 -title DS9Test -array array/char.arr[dim=256,bitpix=8] &
+ds9 -title DS9Test -prefs auto recovery no -array array/char.arr[dim=256,bitpix=8] &
 KillIt
 
 echo ".. char gzip"
-ds9 -title DS9Test -array array/char.arr.gz[dim=256,bitpix=8] &
+ds9 -title DS9Test -prefs auto recovery no -array array/char.arr.gz[dim=256,bitpix=8] &
 KillIt
 
 echo ".. short little"
-ds9 -title DS9Test -array array/short_little.arr[dim=256,bitpix=16,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/short_little.arr[dim=256,bitpix=16,arch=little] &
 KillIt
 
 echo ".. short little gzip"
-ds9 -title DS9Test -array array/short_little.arr.gz[dim=256,bitpix=16,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/short_little.arr.gz[dim=256,bitpix=16,arch=little] &
 KillIt
 
 echo ".. short big"
-ds9 -title DS9Test -array array/short_big.arr[dim=256,bitpix=16,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/short_big.arr[dim=256,bitpix=16,arch=big] &
 KillIt
 
 echo ".. short big gzip"
-ds9 -title DS9Test -array array/short_big.arr.gz[dim=256,bitpix=16,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/short_big.arr.gz[dim=256,bitpix=16,arch=big] &
 KillIt
 
 echo ".. ushort little"
-ds9 -title DS9Test -array array/ushort_little.arr[dim=256,bitpix=-16,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/ushort_little.arr[dim=256,bitpix=-16,arch=little] &
 KillIt
 
 echo ".. ushort little gzip"
-ds9 -title DS9Test -array array/ushort_little.arr.gz[dim=256,bitpix=-16,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/ushort_little.arr.gz[dim=256,bitpix=-16,arch=little] &
 KillIt
 
 echo ".. ushort big"
-ds9 -title DS9Test -array array/ushort_big.arr[dim=256,bitpix=-16,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/ushort_big.arr[dim=256,bitpix=-16,arch=big] &
 KillIt
 
 echo ".. ushort big gzip"
-ds9 -title DS9Test -array array/ushort_big.arr.gz[dim=256,bitpix=-16,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/ushort_big.arr.gz[dim=256,bitpix=-16,arch=big] &
 KillIt
 
 echo ".. int little"
-ds9 -title DS9Test -array array/int_little.arr[dim=256,bitpix=32,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/int_little.arr[dim=256,bitpix=32,arch=little] &
 KillIt
 
 echo ".. int little gzip"
-ds9 -title DS9Test -array array/int_little.arr.gz[dim=256,bitpix=32,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/int_little.arr.gz[dim=256,bitpix=32,arch=little] &
 KillIt
 
 echo ".. int big"
-ds9 -title DS9Test -array array/int_big.arr[dim=256,bitpix=32,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/int_big.arr[dim=256,bitpix=32,arch=big] &
 KillIt
 
 echo ".. int big gzip"
-ds9 -title DS9Test -array array/int_big.arr.gz[dim=256,bitpix=32,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/int_big.arr.gz[dim=256,bitpix=32,arch=big] &
 KillIt
 
 echo ".. longlong little"
-ds9 -title DS9Test -array array/longlong_little.arr[dim=256,bitpix=64,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/longlong_little.arr[dim=256,bitpix=64,arch=little] &
 KillIt
 
 echo ".. longlong little gzip"
-ds9 -title DS9Test -array array/longlong_little.arr.gz[dim=256,bitpix=64,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/longlong_little.arr.gz[dim=256,bitpix=64,arch=little] &
 KillIt
 
 echo ".. longlong big"
-ds9 -title DS9Test -array array/longlong_big.arr[dim=256,bitpix=64,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/longlong_big.arr[dim=256,bitpix=64,arch=big] &
 KillIt
 
 echo ".. longlong big gzip"
-ds9 -title DS9Test -array array/longlong_big.arr.gz[dim=256,bitpix=64,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/longlong_big.arr.gz[dim=256,bitpix=64,arch=big] &
 KillIt
 
 echo ".. float little"
-ds9 -title DS9Test -array array/float_little.arr[dim=256,bitpix=-32,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/float_little.arr[dim=256,bitpix=-32,arch=little] &
 KillIt
 
 echo ".. float little gzip"
-ds9 -title DS9Test -array array/float_little.arr.gz[dim=256,bitpix=-32,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/float_little.arr.gz[dim=256,bitpix=-32,arch=little] &
 KillIt
 
 echo ".. float big"
-ds9 -title DS9Test -array array/float_big.arr[dim=256,bitpix=-32,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/float_big.arr[dim=256,bitpix=-32,arch=big] &
 KillIt
 
 echo ".. float big gzip"
-ds9 -title DS9Test -array array/float_big.arr.gz[dim=256,bitpix=-32,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/float_big.arr.gz[dim=256,bitpix=-32,arch=big] &
 KillIt
 
 echo ".. double little"
-ds9 -title DS9Test -array array/double_little.arr[dim=256,bitpix=-64,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/double_little.arr[dim=256,bitpix=-64,arch=little] &
 KillIt
 
 echo ".. double little gzip"
-ds9 -title DS9Test -array array/double_little.arr.gz[dim=256,bitpix=-64,arch=little] &
+ds9 -title DS9Test -prefs auto recovery no -array array/double_little.arr.gz[dim=256,bitpix=-64,arch=little] &
 KillIt
 
 echo ".. double big"
-ds9 -title DS9Test -array array/double_big.arr[dim=256,bitpix=-64,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/double_big.arr[dim=256,bitpix=-64,arch=big] &
 KillIt
 
 echo ".. double big gzip"
-ds9 -title DS9Test -array array/double_big.arr.gz[dim=256,bitpix=-64,arch=big] &
+ds9 -title DS9Test -prefs auto recovery no -array array/double_big.arr.gz[dim=256,bitpix=-64,arch=big] &
 KillIt
 
 echo "PASSED"
@@ -211,107 +211,107 @@ if [ "$1" = "stdin" -o  -z "$1" ]; then
 echo "Testing Command Stdin"
 
 echo ".. char"
-cat array/char.arr | ds9 -title DS9Test -array -[dim=256,bitpix=8] &
+cat array/char.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=8] &
 KillIt
 
 echo ".. char gzip"
-cat array/char.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=8] &
+cat array/char.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=8] &
 KillIt
 
 echo ".. short little"
-cat array/short_little.arr | ds9 -title DS9Test -array -[dim=256,bitpix=16,arch=little] &
+cat array/short_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=little] &
 KillIt
 
 echo ".. short little gzip"
-cat array/short_little.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=16,arch=little] &
+cat array/short_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=little] &
 KillIt
 
 echo ".. short big"
-cat array/short_big.arr | ds9 -title DS9Test -array -[dim=256,bitpix=16,arch=big] &
+cat array/short_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=big] &
 KillIt
 
 echo ".. short big gzip"
-cat array/short_big.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=16,arch=big] &
+cat array/short_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=big] &
 KillIt
 
 echo ".. ushort little"
-cat array/ushort_little.arr | ds9 -title DS9Test -array -[dim=256,bitpix=-16,arch=little] &
+cat array/ushort_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=little] &
 KillIt
 
 echo ".. ushort little gzip"
-cat array/ushort_little.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=-16,arch=little] &
+cat array/ushort_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=little] &
 KillIt
 
 echo ".. ushort big"
-cat array/ushort_big.arr | ds9 -title DS9Test -array -[dim=256,bitpix=-16,arch=big] &
+cat array/ushort_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=big] &
 KillIt
 
 echo ".. ushort big gzip"
-cat array/ushort_big.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=-16,arch=big] &
+cat array/ushort_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=big] &
 KillIt
 
 echo ".. int little"
-cat array/int_little.arr | ds9 -title DS9Test -array -[dim=256,bitpix=32,arch=little] &
+cat array/int_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=little] &
 KillIt
 
 echo ".. int little gzip"
-cat array/int_little.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=32,arch=little] &
+cat array/int_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=little] &
 KillIt
 
 echo ".. int big"
-cat array/int_big.arr | ds9 -title DS9Test -array -[dim=256,bitpix=32,arch=big] &
+cat array/int_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=big] &
 KillIt
 
 echo ".. int big gzip"
-cat array/int_big.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=32,arch=big] &
+cat array/int_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=big] &
 KillIt
 
 echo ".. longlong little"
-cat array/longlong_little.arr | ds9 -title DS9Test -array -[dim=256,bitpix=64,arch=little] &
+cat array/longlong_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=little] &
 KillIt
 
 echo ".. longlong little gzip"
-cat array/longlong_little.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=64,arch=little] &
+cat array/longlong_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=little] &
 KillIt
 
 echo ".. longlong big"
-cat array/longlong_big.arr | ds9 -title DS9Test -array -[dim=256,bitpix=64,arch=big] &
+cat array/longlong_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=big] &
 KillIt
 
 echo ".. longlong big gzip"
-cat array/longlong_big.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=64,arch=big] &
+cat array/longlong_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=big] &
 KillIt
 
 echo ".. float little"
-cat array/float_little.arr | ds9 -title DS9Test -array -[dim=256,bitpix=-32,arch=little] &
+cat array/float_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=little] &
 KillIt
 
 echo ".. float little gzip"
-cat array/float_little.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=-32,arch=little] &
+cat array/float_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=little] &
 KillIt
 
 echo ".. float big"
-cat array/float_big.arr | ds9 -title DS9Test -array -[dim=256,bitpix=-32,arch=big] &
+cat array/float_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=big] &
 KillIt
 
 echo ".. float big gzip"
-cat array/float_big.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=-32,arch=big] &
+cat array/float_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=big] &
 KillIt
 
 echo ".. double little"
-cat array/double_little.arr | ds9 -title DS9Test -array -[dim=256,bitpix=-64,arch=little] &
+cat array/double_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=little] &
 KillIt
 
 echo ".. double little gzip"
-cat array/double_little.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=-64,arch=little] &
+cat array/double_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=little] &
 KillIt
 
 echo ".. double big"
-cat array/double_big.arr | ds9 -title DS9Test -array -[dim=256,bitpix=-64,arch=big] &
+cat array/double_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=big] &
 KillIt
 
 echo ".. double big gzip"
-cat array/double_big.arr.gz | ds9 -title DS9Test -array -[dim=256,bitpix=-64,arch=big] &
+cat array/double_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=big] &
 KillIt
 
 echo "PASSED"

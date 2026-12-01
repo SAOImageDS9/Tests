@@ -11,7 +11,7 @@ testit () {
 }
 
 doit () {
-    eval ds9 -title DS9Test -zscale fits/img.fits "$opt" -exit
+    eval ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits "$opt" -exit
     echo "PASSED"
     echo ""
     if [ $slow = "1" ]; then
@@ -2512,6 +2512,7 @@ testit "-prefs nancolor white"
 testit "-precision 8 7 4 3 8 7 5 3 8"
 testit "-prefs auto recovery yes"
 testit "-prefs auto recovery interval 5"
+testit "-prefs auto recovery no"
 testit "-prefs theme default"
 testit "-prefs threads 12"
 testit "-prefs irafalign yes"

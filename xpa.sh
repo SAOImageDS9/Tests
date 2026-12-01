@@ -2,7 +2,7 @@ echo "XPA Tests"
 
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -title DS9Test -tcl&
+    ds9 -title DS9Test -prefs auto recovery no -title DS9Test -tcl&
 
     i=1
     while [ "$i" -le 10 ]
@@ -3676,6 +3676,7 @@ xpaset -p DS9Test prefs nancolor white
 xpaset -p DS9Test prefs precision 8 7 4 3 8 7 5 3 8
 xpaset -p DS9Test prefs auto recovery yes
 xpaset -p DS9Test prefs auto recovery interval 5
+xpaset -p DS9Test prefs auto recovery no
 xpaset -p DS9Test prefs theme default
 xpaset -p DS9Test prefs threads 12
 xpaset -p DS9Test prefs irafalign yes

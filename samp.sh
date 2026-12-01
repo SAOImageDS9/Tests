@@ -10,8 +10,8 @@ startit () {
 	return
     fi
     echo "Starting DS9..."
-    echo "ds9 -title DS9Test -debug $samp -debug $samphub -zscale"
-    ds9 -title DS9Test -debug $samp -debug $samphub -zscale&
+    echo "ds9 -title DS9Test -prefs auto recovery no -debug $samp -debug $samphub -zscale"
+    ds9 -title DS9Test -prefs auto recovery no -debug $samp -debug $samphub -zscale&
     #~ echo "click return to start"
     #~ read
     i=1

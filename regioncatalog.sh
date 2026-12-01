@@ -46,7 +46,7 @@ run_test()
     result_file="$test_tmp/$test_name.out"
     export DS9_REGIONCATALOG_TEST_RESULT="$result_file"
     echo "Testing region catalog: $test_name"
-    "$ds9_program" -title "DS9RegionCatalog-$test_name" \
+    "$ds9_program" -title "DS9RegionCatalog-$test_name" -prefs auto recovery no \
         "$test_root/$image_name" "$@" \
         -source "$test_root/regioncatalog/$test_name.tcl"
     if [ ! -f "$result_file" ] || [ "$(sed -n '1p' "$result_file")" != PASS ]; then
@@ -72,7 +72,7 @@ run_test interface data/5x5.fits -region "$test_root/regioncatalog/one.reg" \
 echo "Testing region catalog: mosaic"
 mosaic_result="$test_tmp/mosaic.out"
 export DS9_REGIONCATALOG_TEST_RESULT="$mosaic_result"
-"$ds9_program" -title DS9RegionCatalog-mosaic -mosaicimage wcs \
+"$ds9_program" -title DS9RegionCatalog-mosaic -prefs auto recovery no -mosaicimage wcs \
     "$test_root/mosaic/mosaicimage.fits" \
     -region "$test_root/regions/ds9.mosaic.image.reg" \
     -source "$test_root/regioncatalog/mosaic.tcl"
@@ -94,7 +94,7 @@ xpa_name="DS9RegionCatalogXPA$$"
 xpa_result="$test_tmp/xpa.out"
 xpa_ready_file="$test_tmp/xpa.ready"
 export DS9_REGIONCATALOG_TEST_RESULT="$xpa_result"
-"$ds9_program" -title "$xpa_name" -xpa yes "$test_root/data/5x5.fits" \
+"$ds9_program" -title "$xpa_name" -prefs auto recovery no -xpa yes "$test_root/data/5x5.fits" \
     -region "$test_root/regioncatalog/one.reg" \
     -source "$test_root/regioncatalog/xpa.tcl" &
 xpa_pid=$!

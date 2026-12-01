@@ -15,7 +15,7 @@ FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 hcount() { hdr | grep -c "$1"; }
 
 rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir $DS9HOME/.$T
-PATH="$X:$PATH" ds9 -title $T >/dev/null 2>&1 &
+PATH="$X:$PATH" ds9 -title $T -prefs auto recovery no >/dev/null 2>&1 &
 for i in $(seq 1 40); do [ "$(xpaget $T version 2>/dev/null)" != "" ] && break; nap; done
 
 did=$(sed -n 's/^creator_did *= *//p' $FERMI/properties | head -1)

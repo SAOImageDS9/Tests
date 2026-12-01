@@ -3,7 +3,7 @@ StartDS9 () {
 	# 30m, not a couple of minutes: the bound guards against a wedged
 	# ds9, and a suite that outlives it loses ds9 mid-run, after which
 	# checks that compare two empty readbacks report PASSED (hpxproj.sh).
-	timeout 30m ds9 -title DS9Test &
+	timeout 30m ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -134,7 +134,7 @@ xpaset -p DS9Test quit
 # verifies the shared alignment math).
 echo " -mask smoke test"
 rm -f moc_mask_smoke.png
-timeout 60s ds9 -title DS9Test ${where}/acisf00635N005.fits -scale log -scale limits 0 20 -mask ${mocfile} -mask transparency 40 -saveimage png moc_mask_smoke.png -exit
+timeout 60s ds9 -title DS9Test -prefs auto recovery no ${where}/acisf00635N005.fits -scale log -scale limits 0 20 -mask ${mocfile} -mask transparency 40 -saveimage png moc_mask_smoke.png -exit
 if [ -s moc_mask_smoke.png ]; then
     echo " -mask smoke test PASSED"
 else

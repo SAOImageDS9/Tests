@@ -60,7 +60,7 @@ testit () {
 }
 
 doit () {
-    eval ds9 -title DS9Test -tile $1 -tiff photo/rose.tiff "$opt" -exit
+    eval ds9 -title DS9Test -prefs auto recovery no -tile $1 -tiff photo/rose.tiff "$opt" -exit
     echo "PASSED"
 }
 
@@ -142,7 +142,7 @@ AVMLoad () {
 
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test &
+	ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -175,56 +175,56 @@ echo "Testing Command Line File"
 
 echo ".. base"
 echo "..  gif"
-ds9 -title DS9Test -gif photo/rose.gif &
+ds9 -title DS9Test -prefs auto recovery no -gif photo/rose.gif &
 KillIt
 echo "..  tiff"
-ds9 -title DS9Test -tiff photo/rose.tiff &
+ds9 -title DS9Test -prefs auto recovery no -tiff photo/rose.tiff &
 KillIt
 echo "..  jpeg"
-ds9 -title DS9Test -jpeg photo/rose.jpeg &
+ds9 -title DS9Test -prefs auto recovery no -jpeg photo/rose.jpeg &
 KillIt
 echo "..  png"
-ds9 -title DS9Test -png photo/rose.png &
+ds9 -title DS9Test -prefs auto recovery no -png photo/rose.png &
 KillIt
 echo ".. # backward compatibility"
 echo "..  -photo"
-ds9 -title DS9Test -photo photo/rose.tiff &
+ds9 -title DS9Test -prefs auto recovery no -photo photo/rose.tiff &
 KillIt
 
 echo ".. rgb"
 echo "..  gif"
-ds9 -title DS9Test -rgb -gif photo/rose.gif &
+ds9 -title DS9Test -prefs auto recovery no -rgb -gif photo/rose.gif &
 KillIt
 echo "..  tiff"
-ds9 -title DS9Test -rgb -tiff photo/rose.tiff &
+ds9 -title DS9Test -prefs auto recovery no -rgb -tiff photo/rose.tiff &
 KillIt
 echo "..  jpeg"
-ds9 -title DS9Test -rgb -jpeg photo/rose.jpeg &
+ds9 -title DS9Test -prefs auto recovery no -rgb -jpeg photo/rose.jpeg &
 KillIt
 echo "..  png"
-ds9 -title DS9Test -rgb -png photo/rose.png &
+ds9 -title DS9Test -prefs auto recovery no -rgb -png photo/rose.png &
 KillIt
 echo ".. # backward compatibility"
 echo "..  -photo"
-ds9 -title DS9Test -rgb -photo photo/rose.tiff &
+ds9 -title DS9Test -prefs auto recovery no -rgb -photo photo/rose.tiff &
 KillIt
 
 echo ".. 3d"
 echo "..  gif"
-ds9 -title DS9Test -3d -gif photo/rose.gif &
+ds9 -title DS9Test -prefs auto recovery no -3d -gif photo/rose.gif &
 KillIt
 echo "..  tiff"
-ds9 -title DS9Test -3d -tiff photo/rose.tiff &
+ds9 -title DS9Test -prefs auto recovery no -3d -tiff photo/rose.tiff &
 KillIt
 echo "..  jpeg"
-ds9 -title DS9Test -3d -jpeg photo/rose.jpeg &
+ds9 -title DS9Test -prefs auto recovery no -3d -jpeg photo/rose.jpeg &
 KillIt
 echo "..  png"
-ds9 -title DS9Test -3d -png photo/rose.png &
+ds9 -title DS9Test -prefs auto recovery no -3d -png photo/rose.png &
 KillIt
 echo ".. # backward compatibility"
 echo "..  -photo"
-ds9 -title DS9Test -3d -photo photo/rose.tiff &
+ds9 -title DS9Test -prefs auto recovery no -3d -photo photo/rose.tiff &
 KillIt
 
 echo "PASSED"
@@ -237,44 +237,44 @@ echo "Testing Command Stdin"
 
 echo ".. base"
 echo "..  gif"
-cat photo/rose.gif | ds9 -title DS9Test -gif - &
+cat photo/rose.gif | ds9 -title DS9Test -prefs auto recovery no -gif - &
 KillIt
 echo "..  tiff"
-cat photo/rose.tiff | ds9 -title DS9Test -tiff - &
+cat photo/rose.tiff | ds9 -title DS9Test -prefs auto recovery no -tiff - &
 KillIt
 echo "..  jpeg"
-cat photo/rose.jpeg | ds9 -title DS9Test -jpeg - &
+cat photo/rose.jpeg | ds9 -title DS9Test -prefs auto recovery no -jpeg - &
 KillIt
 echo "..  png"
-cat photo/rose.png | ds9 -title DS9Test -png - &
+cat photo/rose.png | ds9 -title DS9Test -prefs auto recovery no -png - &
 KillIt
 
 echo ".. rgb"
 echo "..  gif"
-cat photo/rose.gif | ds9 -title DS9Test -rgb -gif - &
+cat photo/rose.gif | ds9 -title DS9Test -prefs auto recovery no -rgb -gif - &
 KillIt
 echo "..  tiff"
-cat photo/rose.tiff | ds9 -title DS9Test -rgb -tiff - &
+cat photo/rose.tiff | ds9 -title DS9Test -prefs auto recovery no -rgb -tiff - &
 KillIt
 echo "..  jpeg"
-cat photo/rose.jpeg | ds9 -title DS9Test -rgb -jpeg - &
+cat photo/rose.jpeg | ds9 -title DS9Test -prefs auto recovery no -rgb -jpeg - &
 KillIt
 echo "..  png"
-cat photo/rose.png | ds9 -title DS9Test -rgb -png - &
+cat photo/rose.png | ds9 -title DS9Test -prefs auto recovery no -rgb -png - &
 KillIt
 
 echo ".. 3d"
 echo "..  gif"
-cat photo/rose.gif | ds9 -title DS9Test -3d -gif - &
+cat photo/rose.gif | ds9 -title DS9Test -prefs auto recovery no -3d -gif - &
 KillIt
 echo "..  tiff"
-cat photo/rose.tiff | ds9 -title DS9Test -3d -tiff - &
+cat photo/rose.tiff | ds9 -title DS9Test -prefs auto recovery no -3d -tiff - &
 KillIt
 echo "..  jpeg"
-cat photo/rose.jpeg | ds9 -title DS9Test -3d -jpeg - &
+cat photo/rose.jpeg | ds9 -title DS9Test -prefs auto recovery no -3d -jpeg - &
 KillIt
 echo "..  png"
-cat photo/rose.png | ds9 -title DS9Test -3d -png - &
+cat photo/rose.png | ds9 -title DS9Test -prefs auto recovery no -3d -png - &
 KillIt
 
 echo "PASSED"
@@ -438,7 +438,7 @@ QuitDS9
 
 echo ".. command line"
 echo "..  -png"
-ds9 -title DS9Test -png photo/avm.png &
+ds9 -title DS9Test -prefs auto recovery no -png photo/avm.png &
 WaitDS9
 # xpa registers before the command line is processed, and requests are
 # serviced during the load; wait for the image or the load's centring

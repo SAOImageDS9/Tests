@@ -11,7 +11,7 @@ FERMI=$TOP/Tests/hipsdata/data1/ancillary/missions/Fermi_Band4/HiPS
 
 rm -rf $DS9HOME/$T.auto $DS9HOME/$T.auto.dir
 echo "command line: -hips <dir>[norder=2]"
-PATH="$X:$PATH" ds9 -title $T -hips "${FERMI}[norder=2]" >/dev/null 2>&1 &
+PATH="$X:$PATH" ds9 -title $T -prefs auto recovery no -hips "${FERMI}[norder=2]" >/dev/null 2>&1 &
 for i in $(seq 1 40); do [ "$(xpaaccess -n $T)" -ge 1 ] && break; perl -e 'select(undef,undef,undef,0.5)'; done
 # ds9 answers XPA before it has worked through its command line
 for i in $(seq 1 40); do [ "$(size)" != "0 0" ] && break; perl -e 'select(undef,undef,undef,0.5)'; done

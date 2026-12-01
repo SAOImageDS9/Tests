@@ -7,7 +7,7 @@ testit () {
 }
 
 doit () {
-    eval ds9 -title DS9Test -zscale fits/img.fits "$opt" -exit
+    eval ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits "$opt" -exit
     echo "PASSED"
     echo ""
 }
@@ -40,7 +40,7 @@ glyphit () {
     exp=$1
     shift
     rm -f $out
-    ds9 -title DS9Test -zscale fits/img.fits \
+    ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits \
 	-catalog import tsv aux/glyph.tsv "$@" \
 	-catalog regions -regions system image -regions save $out -exit
     o=`diff -w $exp $out`
@@ -79,7 +79,7 @@ glyphit aux/glyph.oldsym.reg \
 
 echo "Testing glyph default image"
 rm -f foo.glyph.reg
-ds9 -title DS9Test -zscale fits/img.fits \
+ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits \
     -catalog import tsv aux/glyph.tsv -catalog symbol shape glyph \
     -catalog regions -regions system image -regions save foo.glyph.reg -exit
 n=`grep -c 'point=glyph {builtin://closed_circle_crosshairs.svg}' foo.glyph.reg`
@@ -89,7 +89,7 @@ echo ""
 
 echo "Testing glyph symbol file round trip"
 rm -f foo.glyph.sym
-ds9 -title DS9Test -zscale fits/img.fits \
+ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits \
     -catalog import tsv aux/glyph.tsv \
     -catalog symbol load aux/glyph.sym \
     -catalog symbol save foo.glyph.sym -exit

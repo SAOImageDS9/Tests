@@ -1,6 +1,6 @@
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test &
+	ds9 -title DS9Test -prefs auto recovery no &
 
 	i=1
 	while [ "$i" -le 10 ]
@@ -46,14 +46,14 @@ do
     if [ $slow = "1" ]; then
 	opt="$opt -sleep 1"
     fi
-    ds9 -title DS9Test $opt -exit
+    ds9 -title DS9Test -prefs auto recovery no $opt -exit
 
     echo " ${f#$where/} 2"
     opt="-$what ${f%.$ext}.hdr $f -sleep .1"
     if [ $slow = "1" ]; then
 	opt="$opt -sleep 1"
     fi
-    ds9 -title DS9Test $opt -exit
+    ds9 -title DS9Test -prefs auto recovery no $opt -exit
 done
 echo "PASSED"
 fi
@@ -72,7 +72,7 @@ do
 	opt="$opt -sleep 1"
     fi
     opt="$opt -frame delete"
-    ds9 -title DS9Test $opt -exit
+    ds9 -title DS9Test -prefs auto recovery no $opt -exit
 
     echo " ${f#$where/} 2"
     opt="-tile -$what ${f%.$ext}.hdr $f"
@@ -82,7 +82,7 @@ do
 	opt="$opt -sleep 1"
     fi
     opt="$opt -frame delete"
-    ds9 -title DS9Test $opt -exit
+    ds9 -title DS9Test -prefs auto recovery no $opt -exit
 done
 
 echo "PASSED"
