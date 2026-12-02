@@ -438,13 +438,11 @@ $X -p $D contour save $O/names.ctr
 eq "a file named like a new keyword still saves" "`test -s $O/names.ctr && head -1 $O/names.ctr`" "# Contour file format: DS9 version 7.5"
 $X -p $D contour clear
 
-$X -p $D exit
 echo "== command line: -contour aux"
-(nohup ds9 -title $D -prefs auto recovery no -geometry 900x900 $T/fits/img.fits -contour load $CTR \
-   -contour aux style 1 all 'color=green width=3' -contour aux name 1 'cmd line' \
-   > $O/ds9.log 2>&1 &)
-for i in $(seq 1 600); do xpaaccess $D 2>/dev/null | grep -q yes && break; done
-for i in $(seq 1 600); do [[ -n "`$G $D contour aux 2>/dev/null`" ]] && break; done
+# launch waits for this instance to exit and the new one to register
+launch -geometry 900x900 $T/fits/img.fits -contour load $CTR \
+   -contour aux style 1 all 'color=green width=3' -contour aux name 1 'cmd line'
+for i in $(seq 1 600); do [[ -n "`$G $D contour aux 2>/dev/null`" ]] && break; sleep 0.1; done
 eq "command line: set styled and named" "`$G $D contour aux` / `$G $D contour aux style 1 | sed -n 1p`" "1 {cmd line} 5 / 0 -1 color=green width=3 dash=no dashlist=8 3"
 $X -p $D exit
 
