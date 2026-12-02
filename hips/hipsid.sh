@@ -160,8 +160,9 @@ check "  loaded" "$(xpaget $T hips)" "$U/cube[norder=1]"
 tcl "rename EntryDialog {}; rename EntryDialogOrig EntryDialog" >/dev/null
 
 echo "7. File > Open as > HiPS: the HiPS window"
-# mlabels <menu>: its entries' labels (not tearoffs or separators)
-echo 'proc ::mlabels {m} {set r {}; for {set i 0} {$i <= [$m index end]} {incr i} {if {[$m type $i] ni {tearoff separator}} {lappend r [$m entrycget $i -label]}}; return $r}' | xpaset $T tcl
+# mlabels <menu>: its entries' labels (not tearoffs or separators, nor
+# the unlabelled Apple menu Aqua adds at the front of every menubar)
+echo 'proc ::mlabels {m} {set r {}; for {set i 0} {$i <= [$m index end]} {incr i} {if {[$m type $i] in {tearoff separator}} continue; if {[$m type $i] eq {cascade} && [string match *.apple [$m entrycget $i -menu]]} continue; lappend r [$m entrycget $i -label]}; return $r}' | xpaset $T tcl
 check "File menu: no HiPS entries of its own" "$(tcl 'llength [lsearch -all [mlabels $ds9(mb).file] *HiPS*]')" "0"
 check "  Open as > HiPS..." "$(tcl 'set m $ds9(mb).file.open; list [$m entrycget end -label] [$m entrycget end -command]')" "HiPS... HiPSDialog"
 tcl 'HiPSDialog' >/dev/null
