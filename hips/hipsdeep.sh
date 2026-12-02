@@ -216,9 +216,17 @@ xpaset -p $T hips "$W/syn/synth_f32[norder=0,proj=TAN,lon0=0,lat0=0,fov=20]"
 xpaset -p $T zoom to 2
 check "deep at order 1" "$(order)" "1"
 start0=$(notloaded)
-tcl 'set fr $current(frame); $fr pan motion begin 450 350; for {set i 1} {$i <= 12} {incr i} {$fr pan motion [expr {450-$i*60}] 350}; list' >/dev/null
+# the drag starts right of and below the frame's centre and pulls left
+# across it (on X11's 738x474 frame, from 450,350). Canvas coordinates
+# are taken from the centre: Aqua's canvas is wider, and the same pixel
+# lands left of centre, where a leftward drag runs out to TAN's limb and
+# slips on every step, so nothing is ever rebuilt mid-drag.
+cx=$(tcl 'expr {[$ds9(canvas) itemcget $current(frame) -x] + [$ds9(canvas) itemcget $current(frame) -width]/2}')
+cy=$(tcl 'expr {[$ds9(canvas) itemcget $current(frame) -y] + [$ds9(canvas) itemcget $current(frame) -height]/2}')
+dx=$((cx+81)); dy=$((cy+113))
+tcl 'set fr $current(frame); $fr pan motion begin '$dx' '$dy'; for {set i 1} {$i <= 12} {incr i} {$fr pan motion [expr {'$dx'-$i*60}] '$dy'}; list' >/dev/null
 during=$(notloaded)
-tcl '$current(frame) pan motion end -300 350' >/dev/null
+tcl '$current(frame) pan motion end '$((dx-750))' '$dy >/dev/null
 released=$(notloaded)
 shot rel
 tcl '$current(frame) update fits center' >/dev/null
