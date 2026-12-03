@@ -1,6 +1,13 @@
 echo
 echo "*** vo.sh ***"
 
+# aux/autodialog.tcl clicks through the parameter dialogs the
+# Chandra-Ed tasks open and logs each one to DS9_TEST_LOG (Aqua ds9
+# drops stderr without a tty), so this runs unattended
+DS9_TEST_LOG="${TEMP:-/tmp}/vo_dialogs.$$"
+export DS9_TEST_LOG
+rm -f "$DS9_TEST_LOG"
+
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]; then
     ds9 -title DS9Test -prefs auto recovery no &
@@ -16,6 +23,8 @@ if [ `xpaaccess DS9Test` = no ]; then
 	i=`expr $i + 1`
     done
 fi
+
+xpaset -p DS9Test source "$PWD/aux/autodialog.tcl"
 
 doit () {
     dd=1
@@ -113,7 +122,28 @@ doit () {
     xpaset -p DS9Test vo disconnect chandra-ed
     xpaset -p DS9Test web close
 
-    echo "PASSED"
+    # every task with parameters must have shown its dialog, and no
+    # other message (such as an error) may have popped up; the proxy
+    # notice just means the server can't connect back to us directly
+    failed=0
+    for pp in timeplot histoplot histotext refinepos imexam rebin \
+	energyfilter timefilter columnfilter sherpa lcurve powspec efold
+    do
+	if ! grep -qxF "DIALOG wait: ${pp}_par" "$DS9_TEST_LOG" 2>/dev/null; then
+	    echo "FAILED: missing ${pp}_par dialog"
+	    failed=1
+	fi
+    done
+    if grep "^DIALOG message:" "$DS9_TEST_LOG" 2>/dev/null | \
+	grep -vxF "DIALOG message: Unable to connect directly: using Web Proxy"; then
+	echo "FAILED: unexpected message above"
+	failed=1
+    fi
+    rm -f "$DS9_TEST_LOG"
+
+    if [ $failed = 0 ]; then
+	echo "PASSED"
+    fi
 }
 
 if [ "$1" = "xpa" ]; then

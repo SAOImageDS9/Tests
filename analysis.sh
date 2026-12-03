@@ -1,6 +1,13 @@
 echo
 echo "*** analysis.sh ***"
 
+# aux/autodialog.tcl clicks through every dialog the analysis macros
+# open and logs each one to DS9_TEST_LOG (Aqua ds9 drops stderr without
+# a tty), so this runs unattended; the log is checked at the end
+DS9_TEST_LOG="${TEMP:-/tmp}/analysis_dialogs.$$"
+export DS9_TEST_LOG
+rm -f "$DS9_TEST_LOG"
+
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]
 then
@@ -18,6 +25,8 @@ do
 
     i=`expr $i + 1`
 done
+
+xpaset -p DS9Test source "$PWD/aux/autodialog.tcl"
 
 # load default
 xpaset -p DS9Test scale zscale
@@ -203,11 +212,50 @@ echo "..\$url(http://)"
 xpaset -p DS9Test analysis 50
 fi
 
-echo "PASSED"
-
 # Other
 if [ "$1" = "other" -o  -z "$1" ]; then
 xpaset -p DS9Test analysis message {press 'x','y','z' to test interactive}
 fi
+
+# each section's dialogs must have come up and been answered, and no
+# other message (such as an error) may have popped up
+expect () {
+    if ! grep -qxF "$1" "$DS9_TEST_LOG" 2>/dev/null; then
+	echo "FAILED: missing dialog '$1'"
+	failed=1
+    fi
+}
+failed=0
+if [ "$1" = "basics" -o  -z "$1" ]; then
+    expect "DIALOG open: $PWD/fits/img.fits"
+    expect "DIALOG save: /tmp/ds9test_save.txt"
+fi
+if [ "$1" = "dialogs" -o  -z "$1" ]; then
+    n=`grep -cxF "DIALOG message: This is a Message" "$DS9_TEST_LOG"`
+    if [ "$n" != 4 ]; then
+	echo "FAILED: expected 4 '\$message' dialogs, got $n"
+	failed=1
+    fi
+    expect "DIALOG wait: Entry"
+fi
+if [ "$1" = "params" -o  -z "$1" ]; then
+    for pp in foo bar foobar barfoo
+    do
+	expect "DIALOG wait: $pp"
+    done
+fi
+if grep "^DIALOG message:" "$DS9_TEST_LOG" 2>/dev/null | \
+    grep -vxF -e "DIALOG message: This is a Message" \
+	-e "DIALOG message: press x,y,z to test interactive"; then
+    echo "FAILED: unexpected message above"
+    failed=1
+fi
+rm -f "$DS9_TEST_LOG"
+
+if [ $failed = 0 ]; then
+    echo "PASSED"
+fi
+
+xpaset -p DS9Test exit
 
 echo "Done"
