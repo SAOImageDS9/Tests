@@ -1,3 +1,8 @@
+#!/bin/bash
+
+echo "Tests started: $(date)"
+
+
 io.sh
 
 xpa.sh
@@ -29,6 +34,11 @@ regioncatalog.sh
 sia.sh
 print.sh
 
+# vo.sh xpa
+vo.sh mime
+backup.sh
+analysis.sh
+
 
 #~ # requires input
 yes | scale.sh
@@ -38,12 +48,11 @@ yes | align.sh
 yes | posang.sh
 yes | wcs.sh
 yes | wcs2.sh
-# vo.sh xpa
-#yes | vo.sh mime
-# yes | backup.sh
-#yes | analysis.sh
 
 yes | layoutnone.sh
 yes | layoutone.sh
 yes | layoutmulti.sh
 yes | layoutnomulti.sh
+
+
+echo "Tests finished: $(date)"
