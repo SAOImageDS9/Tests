@@ -107,12 +107,28 @@ fi
 
 # previous backups
 if [ "$1" = "old" -o -z "$1" ]; then
+    # aux/autoanswer.tcl answers the old-version prompt, so this runs
+    # unattended; aux/restorecheck.tcl reports what got loaded. Both
+    # write to DS9_TEST_LOG, since Aqua ds9 drops stderr without a tty.
+    DS9_TEST_LOG="$TEMP/backup_restore.$$"
+    export DS9_TEST_LOG
     for f in backup/*.bck
     do
-	echo "Testing $f"
-	ds9 -title DS9Test -prefs auto recovery no -restore $f
-	echo "PASSED"
+	echo -n "Testing $f..."
+	rm -f "$DS9_TEST_LOG"
+	timeout 60s ds9 -title DS9Test -prefs auto recovery no \
+	    -source aux/autoanswer.tcl -restore $f \
+	    -source aux/restorecheck.tcl -exit
+	if grep -q "^restored: .* loaded [1-9]" "$DS9_TEST_LOG" 2>/dev/null && \
+	    ! grep -q "^DIALOG:" "$DS9_TEST_LOG"; then
+	    echo "PASSED"
+	else
+	    echo "FAILED"
+	    grep -v "^autoanswer:" "$DS9_TEST_LOG" 2>/dev/null
+	fi
     done
+    rm -f "$DS9_TEST_LOG"
+    unset DS9_TEST_LOG
 fi
 
 echo "DONE"
