@@ -975,7 +975,7 @@ fi
 
 tt="dsssao"
 if [ "$1" = "$tt" -o -z "$1" ]; then
-echo -n "$tt/dss... skipped\n"
+echo "$tt/dss... skipped"
 #~ xpaset -p DS9Test dsssao open
 #~ xpaset -p DS9Test dsssao close
 #~ xpaset -p DS9Test dsssao size 30 30 arcsec
