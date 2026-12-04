@@ -6,7 +6,7 @@
 #   tk_messageBox      answers ok/yes
 #   DialogWait         presses OK (entry, param and other ds9 dialogs)
 #   Open/SaveFileDialog return $env(DS9_TEST_OPEN) / $env(DS9_TEST_SAVE),
-#                      or fits/img.fits and a file in /tmp
+#                      or fits/img.fits and a file in ds9's temp dir
 #
 # Output goes to $env(DS9_TEST_LOG) when set: on Aqua, Tk discards
 # stdout/stderr when stdin is not a terminal. Safe to source twice.
@@ -15,6 +15,10 @@ proc AutoDialogLog {line} {
     global env
     if {[info exists env(DS9_TEST_LOG)]} {
 	set ch [open $env(DS9_TEST_LOG) a]
+	# native Windows Tcl writes crlf by default, but the shell checks
+	# this log with grep -x and Cygwin grep will not match a line with
+	# a trailing \r. Keep the log lf so both ends agree.
+	fconfigure $ch -translation lf
 	puts $ch $line
 	close $ch
     } else {
@@ -62,7 +66,10 @@ proc OpenFileDialog {varname {parent {}}} {
 
 proc SaveFileDialog {varname {parent {}}} {
     global env
-    set fn /tmp/ds9test_save.txt
+    global ds9
+    # not /tmp: native Windows Tcl normalizes that to C:/tmp, which
+    # does not exist. ds9(tmpdir) is the temp dir ds9 itself uses.
+    set fn [file join $ds9(tmpdir) ds9test_save.txt]
     if {[info exists env(DS9_TEST_SAVE)]} {
 	set fn $env(DS9_TEST_SAVE)
     }

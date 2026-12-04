@@ -9,6 +9,10 @@ proc AutoAnswerLog {line} {
     global env
     if {[info exists env(DS9_TEST_LOG)]} {
 	set ch [open $env(DS9_TEST_LOG) a]
+	# native Windows Tcl writes crlf by default, but the shell checks
+	# this log with grep -x and Cygwin grep will not match a line with
+	# a trailing \r. Keep the log lf so both ends agree.
+	fconfigure $ch -translation lf
 	puts $ch $line
 	close $ch
     } else {

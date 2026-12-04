@@ -1,4 +1,19 @@
-TEMP=/tmp
+# ds9 reads $TEMP to pick its own temp directory. On Windows that is
+# already a native path; overwriting it with a POSIX one makes ds9
+# normalize it to C:/tmp, which does not exist, and ds9 then falls back
+# to dropping its temp files in the current directory. Default only.
+: "${TEMP:=/tmp}"
+export TEMP
+
+# ds9 here is a native Windows build: it wants Windows-style paths
+# (C:/...), not the POSIX paths this shell uses. cygpath -m prints
+# exactly the form Tcl's [file normalize] produces, so a path built
+# here compares equal to one ds9 logs. Identity on unix.
+if command -v cygpath >/dev/null 2>&1; then
+    towin () { cygpath -m "$1"; }
+else
+    towin () { printf '%s\n' "$1"; }
+fi
 
 testfull () {
 # $1 title
@@ -110,7 +125,7 @@ if [ "$1" = "old" -o -z "$1" ]; then
     # aux/autoanswer.tcl answers the old-version prompt, so this runs
     # unattended; aux/restorecheck.tcl reports what got loaded. Both
     # write to DS9_TEST_LOG, since Aqua ds9 drops stderr without a tty.
-    DS9_TEST_LOG="$TEMP/backup_restore.$$"
+    DS9_TEST_LOG="$(towin "$TEMP")/backup_restore.$$"
     export DS9_TEST_LOG
     for f in backup/*.bck
     do

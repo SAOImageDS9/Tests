@@ -4,9 +4,26 @@ echo "*** analysis.sh ***"
 # aux/autodialog.tcl clicks through every dialog the analysis macros
 # open and logs each one to DS9_TEST_LOG (Aqua ds9 drops stderr without
 # a tty), so this runs unattended; the log is checked at the end
-DS9_TEST_LOG="${TEMP:-/tmp}/analysis_dialogs.$$"
+# ds9 here is a native Windows build: it wants Windows-style paths
+# (C:/...), not the POSIX paths this shell uses. cygpath -m prints
+# exactly the form Tcl's [file normalize] produces, so a path built
+# here compares equal to one ds9 logs. Identity on unix.
+if command -v cygpath >/dev/null 2>&1; then
+    towin () { cygpath -m "$1"; }
+else
+    towin () { printf '%s\n' "$1"; }
+fi
+
+tmpdir=$(towin "${TEMP:-/tmp}")
+DS9_TEST_LOG="$tmpdir/analysis_dialogs.$$"
 export DS9_TEST_LOG
 rm -f "$DS9_TEST_LOG"
+
+# pin the paths autodialog.tcl returns, so the checks at the end can
+# expect the very strings ds9 logs
+DS9_TEST_OPEN="$(towin "$PWD")/fits/img.fits"
+DS9_TEST_SAVE="$tmpdir/ds9test_save.txt"
+export DS9_TEST_OPEN DS9_TEST_SAVE
 
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]
@@ -26,7 +43,7 @@ do
     i=`expr $i + 1`
 done
 
-xpaset -p DS9Test source "$PWD/aux/autodialog.tcl"
+xpaset -p DS9Test source "$(towin "$PWD")/aux/autodialog.tcl"
 
 # load default
 xpaset -p DS9Test scale zscale
@@ -227,8 +244,8 @@ expect () {
 }
 failed=0
 if [ "$1" = "basics" -o  -z "$1" ]; then
-    expect "DIALOG open: $PWD/fits/img.fits"
-    expect "DIALOG save: /tmp/ds9test_save.txt"
+    expect "DIALOG open: $DS9_TEST_OPEN"
+    expect "DIALOG save: $DS9_TEST_SAVE"
 fi
 if [ "$1" = "dialogs" -o  -z "$1" ]; then
     n=`grep -cxF "DIALOG message: This is a Message" "$DS9_TEST_LOG"`

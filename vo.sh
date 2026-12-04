@@ -4,7 +4,17 @@ echo "*** vo.sh ***"
 # aux/autodialog.tcl clicks through the parameter dialogs the
 # Chandra-Ed tasks open and logs each one to DS9_TEST_LOG (Aqua ds9
 # drops stderr without a tty), so this runs unattended
-DS9_TEST_LOG="${TEMP:-/tmp}/vo_dialogs.$$"
+# ds9 here is a native Windows build: it wants Windows-style paths
+# (C:/...), not the POSIX paths this shell uses. cygpath -m prints
+# exactly the form Tcl's [file normalize] produces, so a path built
+# here compares equal to one ds9 logs. Identity on unix.
+if command -v cygpath >/dev/null 2>&1; then
+    towin () { cygpath -m "$1"; }
+else
+    towin () { printf '%s\n' "$1"; }
+fi
+
+DS9_TEST_LOG="$(towin "${TEMP:-/tmp}")/vo_dialogs.$$"
 export DS9_TEST_LOG
 rm -f "$DS9_TEST_LOG"
 
@@ -24,7 +34,7 @@ if [ `xpaaccess DS9Test` = no ]; then
     done
 fi
 
-xpaset -p DS9Test source "$PWD/aux/autodialog.tcl"
+xpaset -p DS9Test source "$(towin "$PWD")/aux/autodialog.tcl"
 
 doit () {
     dd=1
