@@ -968,6 +968,15 @@ xpaget DS9Test data image 450 520 3 3 yes >> ${tt}.out
 xpaget DS9Test data physical 899 1039 6 6 no >> ${tt}.out
 xpaget DS9Test data fk5 202.4709 47.19681 0.00016517 0.00016517 yes >> ${tt}.out
 xpaget DS9Test data wcs fk5 202.4709 47.19681 0.00016517 0.00016517 no >> ${tt}.out
+# data must come from the displayed cube slice, not always slice 1
+xpaset -p DS9Test fits data/3d.fits
+for ss in 1 2 46 91; do
+    xpaset -p DS9Test cube $ss
+    xpaget DS9Test data image 100 100 1 1 yes >> ${tt}.out
+done
+xpaset -p DS9Test cube 46
+xpaget DS9Test data image 100 100 2 2 no >> ${tt}.out
+xpaset -p DS9Test cube 1
 
 endtest
 testit $tt
