@@ -457,17 +457,20 @@ writes the **whole parent array** as the block and describes the view with
 `strides`/`offset`. A 64x64 int16 parent is 8192 bytes on disk whether the
 view is `[64, 64]` or `[32, 64]`, so the block's bytes are *not* the array,
 and handing them to the loader would render the wrong pixels with no
-complaint. That is the whole reason `asdf.tcl` refuses them.
+complaint. These used to be refused for that reason; the reader now gathers
+the view's elements out of the block (`FitsAsdfFile::view` in
+`fitsy/asdf.C`), after checking that every element the view can reach lies
+inside the block.
 
 | group | fixtures | expected |
 |---|---|---|
 | byte order | `int16_big`, `int16_little`, `float32_big`, `float32_little` | **load**, and the pair of each type must probe *identically* |
-| offset | `int16_offset`, `float32_offset` (`a[8:]`, offset with no strides) | refused |
+| offset | `int16_offset`, `float32_offset` (`a[8:]`, offset with no strides) | **loads** the view, 64x56 |
 | offset | `int16_offset_zero` (`offset: 0` written out) | **loads** — a zero offset is just the default spelled out |
-| strides | `int16_strides_skip`, `float32_strides_skip` (`a[::2]`) | refused |
-| strides | `int16_strides_fortran` (column-major) | refused |
-| strides | `int16_strides_slice` (`a[8:40, 8:40]` — offset *and* strides, the schema's own example) | refused |
-| strides | `int16_strides_negative`, `..._negative_both` (`a[::-1]`) | refused |
+| strides | `int16_strides_skip`, `float32_strides_skip` (`a[::2]`) | **loads** the view, 64x32 |
+| strides | `int16_strides_fortran` (column-major) | **loads**, probing the same as `int16_big` |
+| strides | `int16_strides_slice` (`a[8:40, 8:40]` — offset *and* strides, the schema's own example) | **loads** the 32x32 tile |
+| strides | `int16_strides_negative`, `..._negative_both` (`a[::-1]`) | **loads**, flipped |
 | shape | `int16_rank0` (shape `[]`), `int16_rank1` (`[100]`) | refused |
 | shape | `int16_plane1` (`[1, 64, 64]`) | **loads** as a one-plane cube |
 | dtype | `uint16` | **loads** at bitpix **-16** |
@@ -475,7 +478,7 @@ complaint. That is the whole reason `asdf.tcl` refuses them.
 | dtype | `int8`, `uint64`, `complex64`, `struct2d` | refused |
 | malformed | `int16_no_byteorder` | refused — see below |
 
-**All 24 behave as documented**, one of them only after the reader was changed to suit it (`int16_no_byteorder`, below). The three dtype rows worth having are
+**All 24 behave as documented**, one of them only after the reader was changed to suit it (`int16_no_byteorder`, below). The eight view baselines were regenerated when view support went in, and every sampled pixel was checked against numpy slicing of the parent array, not just accepted. The view fixtures were regenerated at the same time so the `expect_load`/`expect_values` notes in their own `meta` record the view's values; only `meta` changed — their blocks and `offset`/`strides` are byte-identical to before. The three dtype rows worth having are
 `uint16`, `uint32` and `float16`: `asdf.tcl`'s mapping table claims -16 for
 the first and lossless widening for the other two, all three occur on real
 Roman arrays (`dq` is uint32, `err`/`var_poisson` are float16), and until now
@@ -488,7 +491,6 @@ carries its own maximum, 65504, exactly. All read correctly.
 Every refusal names its reason, and the compound cases name both parts:
 
 ```
-ASDF: unsupported ndarray view data (strides, offset)
 ASDF: unsupported ndarray datatype uint64
 ASDF: unsupported ndarray rank data [100]
 ```
@@ -519,9 +521,11 @@ absent, so this big-endian payload came in with **every pixel byte-swapped**
 and nothing said so: 2015 read as -8441 and 4095 as -241, which is exactly
 `0x07DF` -> `0xDF07` and `0x0FFF` -> `0xFF0F` taken as signed. The default
 looked harmless because an inline `data:` array genuinely needs no
-byteorder — but the enumerator never sees an inline array (it requires
-`source`), so the default only ever applied where the field is mandatory,
-which means only to malformed files. It now refuses:
+byteorder — but at the time the enumerator never saw an inline array (it
+required `source`), so the default only ever applied where the field is
+mandatory, which means only to malformed files. Inline arrays are now
+enumerated and loaded too; they take no byteorder, and a block-backed array
+still must have one. It now refuses:
 
 ```
 ASDF: ndarray has no byteorder data
@@ -595,6 +599,13 @@ python3 Tests/asdf/convert_fits_to_asdf.py    # from this repo's root, or
 cd Tests/asdf && python3 convert_fits_to_asdf.py   # from here directly
 python3 Tests/asdf/make_ndarray_fixtures.py   # the arrays/ family
 ```
+
+**`make_ndarray_fixtures.py` needs asdf < 6** (the fixtures were written
+with 5.4.0). asdf 6.0 no longer writes a numpy view as `offset`/`strides`
+on its parent's block; it writes a compact copy instead, so regenerating
+with it silently turns every view fixture into an ordinary array and the
+view tests stop testing anything. Generate into a scratch copy and compare
+the blocks before copying anything back.
 
 Requires `astropy`, `asdf`, and `numpy` (also used by the sibling
 `asdf_format` checkout's own Python tooling — see its `utils/asdf_gwcs_probe/`

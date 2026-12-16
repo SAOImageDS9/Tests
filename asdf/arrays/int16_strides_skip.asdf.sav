@@ -1,5 +1,7 @@
-size 0 0
-bitpix 32
+size 64 32
+bitpix 16
 blank none
-value none
-wcs none
+value 1 1 0
+value 32 16 1951
+value 64 32 4031
+wcs 32 16 none

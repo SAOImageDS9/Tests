@@ -14,15 +14,17 @@ Three groups, and they are checked differently:
    mis-signed or narrowed read is obvious rather than subtle: uint16 holds
    values above 32767, uint32 above 2^31, float16 its own maximum.
 
-2. **Views: `offset` and `strides`.** These must be *refused*. asdf writes
-   the whole parent array as the block and describes the view with
+2. **Views: `offset` and `strides`.** These must load the *view*. asdf
+   writes the whole parent array as the block and describes the view with
    strides/offset, so the block's bytes are not the array: a 64x64 parent
    with a [32, 64] view is still 8192 bytes on disk. Handing those bytes to
-   the array loader would render the wrong pixels with no complaint, which
-   is why `asdf.tcl` records them as unsupported instead (see
-   AsdfEnumFlush). Every one of these is what the asdf library itself
-   produces for the corresponding numpy view -- not hand-written -- so the
-   test is against real ecosystem output.
+   the array loader unchanged would render the wrong pixels with no
+   complaint; the reader instead gathers the view's elements out of the
+   block (FitsAsdfFile::view in fitsy/asdf.C). Each fixture records the
+   values the view itself holds at the probe's three sample points, so a
+   read of the parent's bytes instead is caught. Every one of these is what
+   the asdf library itself produces for the corresponding numpy view --
+   not hand-written -- so the test is against real ecosystem output.
 
 3. **Shapes and dtypes with no FITS representation.** Rank 0 and rank 1,
    a rank-3 array with a single plane, a structured (record) dtype, and the
@@ -136,7 +138,7 @@ def main():
                                              float(a[N // 2 - 1, N // 2 - 1]),
                                              float(a[N - 1, N - 1])]}))
 
-    # --- 2. views: offset and strides, all refused --------------------
+    # --- 2. views: offset and strides, all read as the view -----------
     a16 = parent(">i2")
     a32 = parent(">f4")
     views = [
@@ -161,10 +163,15 @@ def main():
          "a[::-1, ::-1] -- both axes reversed, so both strides negative"),
     ]
     for tag, arr, note in views:
+        h, w = arr.shape
         made.append(write(tag, arr, note,
-                          {"expect_load": "no",
-                           "expect_reason": "offset/strides describe a view, "
-                           "so the block's bytes are not the array"}))
+                          {"expect_load": "yes",
+                           "expect_reason": "offset/strides describe a view; "
+                           "its elements are gathered from the parent block",
+                           "expect_at": [1, 1, w // 2, h // 2, w, h],
+                           "expect_values": [float(arr[0, 0]),
+                                             float(arr[h // 2 - 1, w // 2 - 1]),
+                                             float(arr[h - 1, w - 1])]}))
 
     # --- 3a. shapes ---------------------------------------------------
     made.append(write("int16_rank0", np.array(7, dtype=">i2"),
