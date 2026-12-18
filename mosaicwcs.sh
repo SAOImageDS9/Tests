@@ -13,11 +13,11 @@
 # centres with the value that must be found there. So `data wcs` at those
 # points is an exact placement test: a tile half a pixel out reads a
 # neighbouring pixel's number. A second check compares canvas offsets at
-# zoom 1 with the undistorted TAN grid the mosaic is drawn on. To see both
-# bite, run with the prototype knobs: `DS9_MOSAIC_WARP=0 mosaicwcs.sh synth`
-# fails placement (tiles 2-3 mostly read the wrong pixel) and geometry;
-# `DS9_MOSAIC_TAN=0` fails geometry by ~40 px. (Drop this hint with the
-# knobs.) Fixture notes: mosaicwcs/README.md.
+# zoom 1 with the undistorted TAN grid the mosaic is drawn on. Both were
+# shown to bite while the prototype still had switches for it: with the
+# mesh warp off, placement failed (tile 2 4/38, tile 3 1/37) and geometry
+# too; with the tile-1-pixel reference instead of TAN, geometry failed by
+# ~40 px. Fixture notes: mosaicwcs/README.md.
 #
 # Runs its own ds9 under the title DS9MosWCS and refuses to start if one is
 # already registered, so two runs can't answer each other's xpaget.
@@ -168,7 +168,7 @@ check_values "placement: data wcs reads the right pixel" mosaicwcs/expected.txt
 # offset between two probes must then equal their (u, v) offset in
 # expected.txt to within the 0.1 px mesh tolerance. Placement above passes
 # on the old tile-1-pixel reference too; this is the check that does not
-# (DS9_MOSAIC_TAN=0 misses by several px). Canvas y runs down.
+# (the tile-1-pixel reference missed by ~40 px). Canvas y runs down.
 xs -p $X zoom to 1
 xs -p $X pan to 200.5 200.5 image
 grep -v '^#' mosaicwcs/expected.txt | awk 'NR % 3 == 1' > $tmp/tanpts
