@@ -1,0 +1,292 @@
+#!/bin/bash
+#
+# mosaicwcs.sh -- `mosaic wcs` with ASDF, XISF and AVM-tagged images, and
+# the distortion-aware placement (mesh warp + TAN reference grid) behind it.
+#
+#   mosaicwcs.sh            run every section
+#   mosaicwcs.sh <section>  synth | backup | fits | xisf | avm
+#
+# The core is `synth`: three 400x400 ASDF tiles from one GWCS with a strong
+# polynomial distortion (one affine per tile is up to 5.7 px wrong), built
+# by mosaicwcs/make_mosaicwcs_fixtures.py. Each pixel's value names its own
+# tile and pixel, and mosaicwcs/expected.txt lists sky points at pixel
+# centres with the value that must be found there. So `data wcs` at those
+# points is an exact placement test: a tile half a pixel out reads a
+# neighbouring pixel's number. A second check compares canvas offsets at
+# zoom 1 with the undistorted TAN grid the mosaic is drawn on. To see both
+# bite, run with the prototype knobs: `DS9_MOSAIC_WARP=0 mosaicwcs.sh synth`
+# fails placement (tiles 2-3 mostly read the wrong pixel) and geometry;
+# `DS9_MOSAIC_TAN=0` fails geometry by ~40 px. (Drop this hint with the
+# knobs.) Fixture notes: mosaicwcs/README.md.
+#
+# Runs its own ds9 under the title DS9MosWCS and refuses to start if one is
+# already registered, so two runs can't answer each other's xpaget.
+
+X=DS9MosWCS
+cd "$(dirname "$0")" || exit 1
+command -v timeout > /dev/null 2>&1 || PATH="$HOME/local/bin:$PATH"
+if ! command -v timeout > /dev/null 2>&1; then
+    echo "mosaicwcs.sh needs a 'timeout' command"; exit 1
+fi
+
+echo "** mosaicwcs.sh **"
+
+xs () { timeout 90 xpaset "$@"; }
+xg () { timeout 90 xpaget "$@" 2>/dev/null; }
+
+passed=0
+failed=0
+check () {
+    # check <label> <expected> <actual>
+    if [ "$2" = "$3" ]; then
+	echo "  PASSED $1"
+	passed=`expr $passed + 1`
+    else
+	echo "  FAILED $1"
+	echo "    expected: $2"
+	echo "    actual:   $3"
+	failed=`expr $failed + 1`
+    fi
+}
+
+tmp=`mktemp -d`
+if command -v cygpath > /dev/null 2>&1; then
+    tmp=`cygpath -m "$tmp"`
+fi
+
+# `xpaset tcl' returns nothing, so results come back through a file. It
+# evaluates a line at a time: keep the script newline separated.
+tv () {
+    printf 'set ch [open %s/tv w]\nputs $ch [%s]\nclose $ch\n' "$tmp" "$1" \
+	| xs $X tcl
+    cat $tmp/tv | tr -d '\r'
+}
+
+pid=
+cleanup () {
+    if [ "`xpaaccess $X`" = yes ]; then
+	xs -p $X exit
+    fi
+    sleep 1
+    [ -n "$pid" ] && kill $pid 2>/dev/null
+    rm -rf $tmp
+}
+
+if [ "`xpaaccess $X`" = yes ]; then
+    echo "A ds9 called $X is already running; quit it first."
+    exit 1
+fi
+rm -rf ~/$X.auto ~/$X.auto.dir
+ds9 -title $X -prefs auto recovery no > $tmp/ds9.out 2>&1 &
+pid=$!
+trap cleanup EXIT
+i=0
+while [ "`xpaaccess $X`" != yes ]; do
+    i=`expr $i + 1`
+    if [ $i -gt 30 ]; then echo "ds9 did not register"; exit 1; fi
+    sleep 1
+done
+
+# Report messages on stderr instead of raising modal dialogs.
+echo 'proc ProcessMessage {level msg} {puts stderr "DS9-$level: $msg"}' \
+    | xs $X tcl
+echo 'set pds9(confirm) 0' | xs $X tcl
+# Linear and degree precision up. Pixel values are printed with %g
+# regardless (6 significant digits), which is why the synthetic tiles keep
+# every value below 10^6.
+xs -p $X prefs precision 10 10 4 3 8 7 5 3 8
+
+newframe () {
+    xs -p $X frame delete all
+    xs -p $X frame new
+}
+
+hasmosaic () { tv '$current(frame) has wcs mosaic'; }
+
+# probe_values <expected-file> [every]: `data wcs` at each line's sky point
+# against its value; prints "tile k: got/n" lines plus the first misses.
+probe_values () {
+    every=${2:-1}
+    grep -v '^#' $1 | awk -v e=$every 'NR % e == 0' > $tmp/pts
+    : > $tmp/got
+    while read ra dec t x y v rest; do
+	g=`xg $X data wcs icrs $ra $dec 1e-7 1e-7 yes | tr -d ' \n'`
+	echo "$t $x $y $v $g" >> $tmp/got
+    done < $tmp/pts
+    awk -v N=400 '
+	{ n[$1]++; if ($4 == $5 + 0) p[$1]++
+	  else if (bad < 5) { bad++; g = $5 + 0
+	    t = int((g - 1) / (N * N)) + 1; r = g - (t - 1) * N * N
+	    gy = int((r - 1) / N) + 1; gx = r - (gy - 1) * N
+	    miss = miss sprintf("      tile %d (%d,%d) read tile %d (%d,%d)\n",
+				$1, $2, $3, t, gx, gy) } }
+	END { for (k = 1; k <= 3; k++) if (n[k]) print "tile " k ": " p[k] + 0 "/" n[k]
+	      printf "%s", miss }' $tmp/got
+}
+
+# check_values <label> <expected-file> [every]
+check_values () {
+    out=`probe_values $2 $3`
+    act=`echo "$out" | grep '^tile'`
+    exp=`echo "$act" | awk -F'[ /]' '{print $1, $2, $4 "/" $4}'`
+    check "$1" "$exp" "$act"
+    if [ "$exp" != "$act" ]; then
+	echo "$out" | grep -v '^tile'
+    fi
+}
+
+mode=$1
+
+# ---------------------------------------------------------------------------
+if [ -z "$mode" -o "$mode" = synth ]; then
+echo "Synthetic distorted ASDF mosaic"
+newframe
+for k in 1 2 3; do xs -p $X mosaic wcs mosaicwcs/tile$k.asdf; done
+check "three tiles loaded" "3" \
+    "`tv 'llength [AsdfTreeIds $current(frame)]'`"
+check "every tile aligned" "1" "`hasmosaic`"
+
+# The point of the suite: every sky point lands on its own pixel.
+check_values "placement: data wcs reads the right pixel" mosaicwcs/expected.txt
+
+# Geometry: tile 1 is distorted itself, so the mosaic is drawn on an
+# undistorted TAN grid about tile 1's centre (D-2a). At zoom 1 the canvas
+# offset between two probes must then equal their (u, v) offset in
+# expected.txt to within the 0.1 px mesh tolerance. Placement above passes
+# on the old tile-1-pixel reference too; this is the check that does not
+# (DS9_MOSAIC_TAN=0 misses by several px). Canvas y runs down.
+xs -p $X zoom to 1
+xs -p $X pan to 200.5 200.5 image
+grep -v '^#' mosaicwcs/expected.txt | awk 'NR % 3 == 1' > $tmp/tanpts
+: > $tmp/tangot
+while read ra dec t x y v u w; do
+    xs -p $X crosshair $ra $dec wcs icrs
+    echo "$u $w `tv '$current(frame) get crosshair canvas'`" >> $tmp/tangot
+done < $tmp/tanpts
+check "TAN grid: canvas offsets within 0.15 px ($(wc -l < $tmp/tanpts | tr -d ' ') probes)" "ok" \
+    "`awk 'NR == 1 { u0 = $1; v0 = $2; x0 = $3; y0 = $4 }
+	   { dx = ($3 - x0) - ($1 - u0); dy = -($4 - y0) - ($2 - v0)
+	     e = sqrt(dx * dx + dy * dy); if (e > m) m = e }
+	   END { if (m < 0.15) print "ok"; else printf "max %.2f px\n", m }' $tmp/tangot`"
+
+# Off tile 1 the mosaic's image coordinates are extrapolated through the
+# warp; the forward and inverse meshes must still round trip.
+for p in "200 200" "650 180" "-150 500" "900 -300"; do
+    set -- $p
+    xs -p $X pan to $1 $2 image
+    check "pan to $1 $2 image round trips" "$1 $2" \
+	"`xg $X pan image | awk '{printf "%.3f %.3f", $1, $2}' | sed 's/\.000//g'`"
+done
+
+# Each tile keeps its own tree; `header save <n>' writes tile n's.
+xs -p $X header save 1 $tmp/h1.txt
+xs -p $X header save 3 $tmp/h3.txt
+check "header save 1 and 3 differ" "differ" \
+    "`cmp -s $tmp/h1.txt $tmp/h3.txt && echo same || echo differ`"
+check "tile 3's tree is tile 3's file" "tile3.asdf" \
+    "`tv 'file tail $asdf(file,$current(frame),3)'`"
+
+# A plain load replaces the frame, and forgets the old tiles' trees.
+xs -p $X asdf mosaicwcs/tile2.asdf
+check "plain load clears the tile trees" "1" \
+    "`tv 'llength [AsdfTreeIds $current(frame)]'`"
+fi
+
+# ---------------------------------------------------------------------------
+if [ -z "$mode" -o "$mode" = backup ]; then
+echo "Backup and restore of the synthetic mosaic"
+newframe
+for k in 1 2 3; do xs -p $X mosaic wcs mosaicwcs/tile$k.asdf; done
+xs -p $X backup $tmp/mos.bck
+xs -p $X frame delete all
+xs -p $X restore $tmp/mos.bck
+check "restored three tiles" "3" \
+    "`tv 'llength [AsdfTreeIds $current(frame)]'`"
+check "restored tiles aligned" "1" "`hasmosaic`"
+check_values "restored placement (every 4th probe)" mosaicwcs/expected.txt 4
+fi
+
+# ---------------------------------------------------------------------------
+if [ -z "$mode" -o "$mode" = fits ]; then
+echo "FITS baseline"
+# Two real images with no distortion worth a mesh; what each reads alone
+# at its own centre must be what the mosaic reads at that sky point.
+for f in data/ch4.nonan.fits data/mips24.nonan.fits; do
+    newframe
+    xs -p $X fits $f
+    set -- `xg $X fits size`
+    xs -p $X crosshair `expr $1 / 2` `expr $2 / 2` image
+    sky=`xg $X crosshair wcs fk5 degrees`
+    val=`xg $X data wcs fk5 $sky 1e-7 1e-7 yes | tr -d ' \n'`
+    echo "$f $sky $val" >> $tmp/fitspts
+done
+newframe
+xs -p $X mosaic wcs data/ch4.nonan.fits
+xs -p $X mosaic wcs data/mips24.nonan.fits
+check "FITS tiles aligned" "1" "`hasmosaic`"
+# ch4 is tile 1, so its centre is ch4's; mips24's centre only if ch4 does
+# not cover it, so only ch4's is checked.
+set -- `head -1 $tmp/fitspts`
+check "ch4 centre reads the same in the mosaic" "$4" \
+    "`xg $X data wcs fk5 $2 $3 1e-7 1e-7 yes | tr -d ' \n'`"
+fi
+
+# ---------------------------------------------------------------------------
+if [ -z "$mode" -o "$mode" = xisf ]; then
+echo "XISF against its FITS twins"
+pts="20 20,64 64,100 30"
+sky () {
+    echo "$pts" | tr ',' '\n' | while read x y; do
+	xs -p $X crosshair $x $y image
+	echo "`xg $X crosshair wcs fk5 degrees`"
+    done
+}
+newframe
+xs -p $X mosaic wcs xisf/wcs/layer1_tan.fits
+xs -p $X mosaic wcs xisf/wcs/layer1_tan_northup.fits
+fsky=`sky`
+newframe
+xs -p $X mosaic wcs xisf/wcs/layer1_tan.xisf
+xs -p $X mosaic wcs xisf/wcs/layer1_tan_northup.xisf
+check "XISF tiles aligned" "1" "`hasmosaic`"
+check "XISF mosaic has the FITS mosaic's sky" "$fsky" "`sky`"
+check "tile 2's header is tile 2's file" "layer1_tan_northup.xisf" \
+    "`tv 'file tail $xisf(file,$current(frame),2)'`"
+fi
+
+# ---------------------------------------------------------------------------
+if [ -z "$mode" -o "$mode" = avm ]; then
+echo "AVM-tagged photos"
+newframe
+xs -p $X png photo/avm.png
+xs -p $X crosshair 40 40 image
+alone=`xg $X crosshair wcs fk5 degrees`
+newframe
+xs -p $X mosaic wcs photo/avm.png
+xs -p $X mosaic wcs photo/avm.jpeg
+check "AVM tiles aligned" "1" "`hasmosaic`"
+xs -p $X crosshair 40 40 image
+check "tile 1 sky as loaded alone" "$alone" "`xg $X crosshair wcs fk5 degrees`"
+# Blocking rebuilds every tile's WCS from what was stored for it; AVM's
+# cards were once lost here.
+xs -p $X block to 2
+xs -p $X block to 1
+xs -p $X crosshair 40 40 image
+check "AVM WCS survives block 2 and back" "$alone" \
+    "`xg $X crosshair wcs fk5 degrees`"
+# A position-only AVM tag gives no usable WCS: the tile loads, unaligned.
+newframe
+xs -p $X mosaic wcs photo/avm.png
+xs -p $X mosaic wcs photo/avmpos.png
+check "position-only AVM tile left pending" "0" "`hasmosaic`"
+fi
+
+echo
+echo "$passed passed, $failed failed"
+if [ $failed -eq 0 ]; then
+    echo "PASSED"
+else
+    echo "FAILED"
+    grep -a 'DS9-' $tmp/ds9.out | sort | uniq -c | head -10
+    exit 1
+fi
