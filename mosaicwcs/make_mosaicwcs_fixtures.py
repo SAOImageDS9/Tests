@@ -4,7 +4,8 @@
 Run in an env with asdf + gwcs + astropy (e.g. ~/miniforge/envs/ds9asdf):
     python -I make_mosaicwcs_fixtures.py
 
-Writes tile1..3.asdf (flat tree: `data`, `wcs`) and expected.txt.
+Writes tile1..3.asdf (flat tree: `data`, `wcs`), tile1_blocks.asdf and
+expected.txt.
 
 Every tile shares one detector model -- a quadratic+cubic polynomial
 distortion in front of a TAN projection -- and differs only in pointing,
@@ -120,6 +121,14 @@ def main():
         with asdf.config_context() as cfg:
             cfg.array_inline_threshold = 100
             af.write_to(os.path.join(HERE, "tile%d.asdf" % k))
+        if k == 1:
+            # The same tile with asdf's default storage: the coefficient
+            # matrices in binary blocks. DS9 used to drop part of the
+            # distortion here (exponents written without a '.', which
+            # YAML 1.1 reads as strings); mosaicwcs.sh checks it reads
+            # exactly like the inline tile.
+            asdf.AsdfFile({"data": data, "wcs": w}).write_to(
+                os.path.join(HERE, "tile1_blocks.asdf"))
         print("tile%d written" % k)
 
     # Probes: a grid of pixels on each tile, kept if no earlier tile holds it.

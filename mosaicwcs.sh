@@ -4,7 +4,7 @@
 # the distortion-aware placement (mesh warp + TAN reference grid) behind it.
 #
 #   mosaicwcs.sh            run every section
-#   mosaicwcs.sh <section>  synth | backup | fits | xisf | avm
+#   mosaicwcs.sh <section>  blocks | synth | backup | fits | xisf | avm
 #
 # The core is `synth`: three 400x400 ASDF tiles from one GWCS with a strong
 # polynomial distortion (one affine per tile is up to 5.7 px wrong), built
@@ -136,6 +136,20 @@ check_values () {
 }
 
 mode=$1
+
+# ---------------------------------------------------------------------------
+if [ -z "$mode" -o "$mode" = blocks ]; then
+echo "GWCS with block-stored coefficients"
+# tile1_blocks.asdf is tile1.asdf as asdf writes it by default, with the
+# distortion's coefficient matrices in binary blocks. DS9 inlines them for
+# AST, and used to write 6e-05 for 6.0e-05 -- a string to YAML 1.1, so
+# AST zeroed those coefficients without a word and the tile came out
+# several px off its own GWCS. It must read exactly like the inline tile.
+newframe
+xs -p $X asdf mosaicwcs/tile1_blocks.asdf
+awk '$3 == 1' mosaicwcs/expected.txt > $tmp/t1pts
+check_values "block-stored coefficients read like inline ones" $tmp/t1pts
+fi
 
 # ---------------------------------------------------------------------------
 if [ -z "$mode" -o "$mode" = synth ]; then
