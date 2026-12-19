@@ -385,25 +385,33 @@ tv 'set ::maskrow(mark,1) range; MaskRowMark 1' > /dev/null
 check "table: bits entry disabled off logicaland" disabled \
     "`tv '.msk.masks.bits1 cget -state'`"
 
+check "table: Block Pixel is a menubutton, as Color" "TMenubutton TMenubutton" \
+    "`tv 'list [winfo class .msk.masks.mark1] [winfo class .msk.masks.color1]'`"
+tv '.msk.masks.mark1.menu invoke [.msk.masks.mark1.menu index {Logical AND}]' \
+    > /dev/null
+check "table: Block Pixel menu sets the mark" "logicaland 1" \
+    "`xg $X mask mark 1`"
+
 # awthemes' combobox <Map> handler needs ::ttk::theme::<theme>; ds9's
-# own ops/opsdark themes once lacked it, so posting the Block Pixel list
-# raised a background error (a modal dialog)
+# own ops/opsdark themes once lacked it, so posting any combobox list
+# (as multicolor's Blend) raised a background error (a modal dialog)
 cat > $tmp/post.tcl <<EOF
 set ::postr {}
 interp bgerror {} [list apply {{msg opts} {lappend ::postr \$msg}}]
+ttk::combobox .msk.cbtest -values {a b}
 foreach th {opsdark ops} {
     ttk::style theme use \$th
     update
-    ttk::combobox::Post .msk.masks.mark1
+    ttk::combobox::Post .msk.cbtest
     update
-    ttk::combobox::Unpost .msk.masks.mark1
+    ttk::combobox::Unpost .msk.cbtest
     update
 }
+destroy .msk.cbtest
 ttk::style theme use default
 EOF
 echo "source $tmp/post.tcl" | xs $X tcl
-check "table: Block Pixel list opens under ops themes" "" \
-    "`tv 'set ::postr'`"
+check "combobox lists open under ops themes" "" "`tv 'set ::postr'`"
 
 dqload logicaland 4
 xs -p $X mask 1 mark logicaland 2147483648
