@@ -2,9 +2,6 @@
 
 echo "** asdf.sh **"
 
-echo "Skipped"
-exit 0
-
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
 	ds9 -title DS9Test -prefs auto recovery no &
@@ -252,7 +249,7 @@ probe_tcl () {
 }
 check "asdf mask leaves the cached tree alone" \
     "gnomonic.asdf" \
-    "`probe_tcl 'file tail $asdf(file,$current(frame))'`"
+    "`probe_tcl 'file tail $asdf(file,$current(frame),1)'`"
 
 check "the mask is actually applied" "nonzero" "`xpaget DS9Test mask mark`"
 xpaset -p DS9Test mask clear

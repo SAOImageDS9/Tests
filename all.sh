@@ -37,6 +37,7 @@ print.sh
 # vo.sh xpa
 vo.sh mime
 backup.sh
+mosaicwcs.sh
 analysis.sh
 
 

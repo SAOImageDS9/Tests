@@ -2,13 +2,13 @@
 #  Smithsonian Astrophysical Observatory, Cambridge, MA, USA
 #  For conditions of distribution and use, see copyright notice in "copyright"
 
-source /Users/kjg/DS9/merge_fest/ds9/library/xmlrpc.tcl
-source /Users/kjg/DS9/merge_fest/ds9/library/sampclient.tcl
-source /Users/kjg/DS9/merge_fest/ds9/library/utilshare.tcl
+source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/xmlrpc.tcl
+source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/sampclient.tcl
+source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/utilshare.tcl
 
-source /Users/kjg/DS9/merge_fest/ds9/parsers/xmlrpclex.tcl
-source /Users/kjg/DS9/merge_fest/ds9/parsers/xmlrpcparser.tab.tcl
-source /Users/kjg/DS9/merge_fest/ds9/parsers/xmlrpcparser.tcl
+source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpclex.tcl
+source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpcparser.tab.tcl
+source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpcparser.tcl
 
 proc SAMPConnect {} {
     global debug

@@ -79,6 +79,8 @@ fi
 echo
 echo "*** regions.sh ***"
 
+echo $(pwd)
+
 echo "Starting DS9..."
 if [ `xpaaccess DS9Test` = no ]; then
     ds9 -title DS9Test -prefs auto recovery no &

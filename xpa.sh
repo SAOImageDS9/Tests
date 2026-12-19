@@ -278,8 +278,7 @@ testit $tt
 fi
 
 tt="asdf"
-if [ 0 = 1 ]; then
-#if [ "$1" = "$tt" -o -z "$1" ]; then
+if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
 # no stdin form and no xpaget: the reader needs the file itself
@@ -4967,8 +4966,7 @@ fi
 sleep 2
 
 tt="xisf"
-if [ 0 = 1 ]; then
-#if [ "$1" = "$tt" -o -z "$1" ]; then
+if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
 # no stdin form and no xpaget: the reader seeks to each block by its

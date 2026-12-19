@@ -15,8 +15,6 @@
 
 echo "** xisf.sh **"
 
-echo "Skipped"
-exit 0
 
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
@@ -152,7 +150,7 @@ xpaset -p DS9Test crosshair 32 24 image
 check "xisf mask leaves the image WCS alone" \
     "$before" "`xpaget DS9Test crosshair wcs icrs degrees`"
 check "xisf mask leaves the header file alone" "layer1_tan_northup.xisf" \
-    "`probe_tcl 'file tail $xisf(file,$current(frame))'`"
+    "`probe_tcl 'file tail $xisf(file,$current(frame),1)'`"
 check "the mask is applied" "nonzero" "`xpaget DS9Test mask mark`"
 xpaset -p DS9Test mask clear
 xpaset -p DS9Test frame delete
@@ -161,7 +159,7 @@ xpaset -p DS9Test frame new
 xpaset -p DS9Test fits fits/float.fits
 xpaset -p DS9Test xisf mask $where/formats/float32.xisf
 check "xisf mask on a FITS image records no XISF file" "0" \
-    "`probe_tcl 'info exists xisf(file,$current(frame))'`"
+    "`probe_tcl 'info exists xisf(file,$current(frame),1)'`"
 xpaset -p DS9Test mask clear
 xpaset -p DS9Test frame delete
 
