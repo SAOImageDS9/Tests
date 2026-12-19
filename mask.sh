@@ -6,6 +6,12 @@
 # Parameters dialog's table, and through backup/restore. The unindexed
 # `mask color|mark|range' still set the defaults for the next load.
 #
+# The logicaland mark (`mask mark logicaland <bits>') marks pixels whose
+# integer value has any of <bits> set, for bit-flag masks such as JWST and
+# Roman DQ arrays. Its fixture is written here: a 64x64 unsigned 32-bit
+# image (BITPIX 32, BZERO 2^31) whose quadrants are 0, 1, 4 and 2^31+1.
+# The last is not exact as a float, so it shows the bits are read whole.
+#
 # Masks can also be deleted and moved (`mask <n> delete|up|down'), and
 # each one's loadParam record (${frame}.m<n>, what backup reloads) is
 # renumbered to match.
@@ -49,6 +55,23 @@ tmp=`mktemp -d`
 if command -v cygpath > /dev/null 2>&1; then
     tmp=`cygpath -m "$tmp"`
 fi
+
+# dq.fits -- the bit-flag fixture described above
+python3 - "$tmp/dq.fits" <<'EOF'
+import struct, sys
+n = 64
+cards = ['SIMPLE  =                    T', 'BITPIX  =                   32',
+         'NAXIS   =                    2', 'NAXIS1  = %20d' % n,
+         'NAXIS2  = %20d' % n, 'BZERO   =           2147483648',
+         'BSCALE  =                    1', 'END']
+hdr = ''.join(c.ljust(80) for c in cards)
+hdr += ' ' * (-len(hdr) % 2880)
+quad = [[0, 1], [4, 2**31 + 1]]
+data = b''.join(struct.pack('>i', quad[y // 32][x // 32] - 2**31)
+                for y in range(n) for x in range(n))
+data += b'\0' * (-len(data) % 2880)
+open(sys.argv[1], 'wb').write(hdr.encode() + data)
+EOF
 
 tv () {
     printf 'set ch [open %s/tv w]\nputs $ch [%s]\nclose $ch\n' "$tmp" "$1" \
@@ -297,6 +320,83 @@ start -fits data/img.fits -mask color red -mask load data/img.fits \
     -mask 1 color green -mask 1 view no
 check "-mask 1 color" green "`xg $X mask color 1`"
 check "-mask 1 view" no "`xg $X mask view 1`"
+stop
+
+echo "Logicaland mark (bit flags)"
+start
+dqload () {
+    # dqload range <low> <high> | dqload logicaland <bits>
+    # -- dq.fits with one green mask of itself
+    xs -p $X frame delete all
+    xs -p $X frame new
+    xs -p $X fits $tmp/dq.fits
+    xs -p $X mask color green
+    if [ "$1" = range ]; then
+	xs -p $X mask mark range
+	xs -p $X mask range $2 $3
+    else
+	xs -p $X mask mark "$@"
+    fi
+    xs -p $X mask load $tmp/dq.fits
+}
+xs -p $X mask mark logicaland 4
+check "default mark carries its bits" "logicaland 4" "`xg $X mask mark`"
+xs -p $X mask mark logicaland
+check "bits kept when omitted" "logicaland 4" "`xg $X mask mark`"
+dqload logicaland 4
+check "loaded mask gets the bits" "logicaland 4" "`xg $X mask mark 1`"
+and4=`snap and4`
+dqload range 4 4
+check "bit 2 marks the 4 quadrant only" "$and4" "`snap range4`"
+dqload range 2e9 3e9
+top=`snap rangetop`
+dqload logicaland 2147483648
+check "bit 31 of an unsigned 32-bit value" "$top" "`snap and31`"
+dqload range 1 1
+one=`snap range1`
+dqload logicaland 1
+and1=`snap and1`
+if [ "$and1" != "$one" ] && [ "$and1" != "$top" ]; then same=no; else same=yes; fi
+check "bit 0 seen in 2^31+1 (no float rounding)" no "$same"
+if [ "$and4" = "$top" ] || [ "$and4" = "$one" ] || [ "$top" = "$one" ]; then
+    same=yes; else same=no; fi
+check "the three quadrant renders differ" no "$same"
+xs -p $X mask 1 mark logicaland 4
+check "indexed set" "logicaland 4" "`xg $X mask mark 1`"
+check "indexed set renders" "$and4" "`snap and4b`"
+xs -p $X mask 1 mark nonzero
+check "back to nonzero" nonzero "`xg $X mask mark 1`"
+check "bad bits is an error" error "`fails mask 1 mark logicaland x4`"
+xs -p $X mask mark nonzero
+check "default back to one word" nonzero "`xg $X mask mark`"
+
+xs -p $X mask open
+tv 'set ::maskrow(mark,1) logicaland; MaskRowMark 1' > /dev/null
+check "table: choose logicaland" "logicaland 4" "`xg $X mask mark 1`"
+check "table: bits entry enabled" normal \
+    "`tv '.msk.masks.bits1 cget -state'`"
+tv 'set ::maskrow(bits,1) 0x1; MaskRowBits 1' > /dev/null
+check "table: hex bits" "logicaland 1" "`xg $X mask mark 1`"
+check "table: entry normalized" 1 "`tv 'set ::maskrow(bits,1)'`"
+tv 'set ::maskrow(bits,1) junk; MaskRowBits 1' > /dev/null
+check "table: junk bits reverts" "1 logicaland 1" \
+    "`tv 'set ::maskrow(bits,1)'` `xg $X mask mark 1`"
+tv 'set ::maskrow(mark,1) range; MaskRowMark 1' > /dev/null
+check "table: bits entry disabled off logicaland" disabled \
+    "`tv '.msk.masks.bits1 cget -state'`"
+
+dqload logicaland 4
+xs -p $X mask 1 mark logicaland 2147483648
+xs -p $X backup $tmp/dq.bck
+xs -p $X frame delete all
+xs -p $X restore $tmp/dq.bck
+check "backup: bits restored" "logicaland 2147483648" "`xg $X mask mark 1`"
+check "backup: render restored" "$top" "`snap dqrestored`"
+stop
+
+start -fits $tmp/dq.fits -mask color green -mask mark logicaland 4 \
+    -mask load $tmp/dq.fits
+check "command line logicaland" "logicaland 4" "`xg $X mask mark 1`"
 stop
 
 echo ""
