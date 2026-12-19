@@ -385,6 +385,26 @@ tv 'set ::maskrow(mark,1) range; MaskRowMark 1' > /dev/null
 check "table: bits entry disabled off logicaland" disabled \
     "`tv '.msk.masks.bits1 cget -state'`"
 
+# awthemes' combobox <Map> handler needs ::ttk::theme::<theme>; ds9's
+# own ops/opsdark themes once lacked it, so posting the Block Pixel list
+# raised a background error (a modal dialog)
+cat > $tmp/post.tcl <<EOF
+set ::postr {}
+interp bgerror {} [list apply {{msg opts} {lappend ::postr \$msg}}]
+foreach th {opsdark ops} {
+    ttk::style theme use \$th
+    update
+    ttk::combobox::Post .msk.masks.mark1
+    update
+    ttk::combobox::Unpost .msk.masks.mark1
+    update
+}
+ttk::style theme use default
+EOF
+echo "source $tmp/post.tcl" | xs $X tcl
+check "table: Block Pixel list opens under ops themes" "" \
+    "`tv 'set ::postr'`"
+
 dqload logicaland 4
 xs -p $X mask 1 mark logicaland 2147483648
 xs -p $X backup $tmp/dq.bck
