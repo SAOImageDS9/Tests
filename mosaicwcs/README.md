@@ -17,6 +17,10 @@ astropy (`~/miniforge/envs/ds9asdf` on the dev Mac):
   (first tile wins), >= 3 px from every edge. `u v` is the point on a pure
   TAN grid about tile 1's centre, px from that centre, y up.
 
+`mosaicwcs.sh regions` also uses `tile3.asdf` alone and in the mosaic: a
+region saved in image coordinates on tile 3 must list as tile 3 loaded on
+its own lists the same fk5 region.
+
 Gotchas found making these:
 
 - **Small arrays must be inline.** By default asdf writes the polynomial

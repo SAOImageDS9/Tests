@@ -4,7 +4,7 @@
 # the distortion-aware placement (mesh warp + TAN reference grid) behind it.
 #
 #   mosaicwcs.sh            run every section
-#   mosaicwcs.sh <section>  blocks | synth | backup | fits | xisf | avm
+#   mosaicwcs.sh <section>  blocks | synth | backup | fits | regions | xisf | avm
 #
 # The core is `synth`: three 400x400 ASDF tiles from one GWCS with a strong
 # polynomial distortion (one affine per tile is up to 5.7 px wrong), built
@@ -91,10 +91,11 @@ done
 echo 'proc ProcessMessage {level msg} {puts stderr "DS9-$level: $msg"}' \
     | xs $X tcl
 echo 'set pds9(confirm) 0' | xs $X tcl
-# Linear and degree precision up. Pixel values are printed with %g
+# Linear, degree and arcsec-length precision up (the regions section writes
+# an fk5 file and reads it back). Pixel values are printed with %g
 # regardless (6 significant digits), which is why the synthetic tiles keep
 # every value below 10^6.
-xs -p $X prefs precision 10 10 4 3 8 7 5 3 8
+xs -p $X prefs precision 10 10 4 3 8 7 5 8 8
 
 newframe () {
     xs -p $X frame delete all
@@ -243,6 +244,90 @@ check "FITS tiles aligned" "1" "`hasmosaic`"
 set -- `head -1 $tmp/fitspts`
 check "ch4 centre reads the same in the mosaic" "$4" \
     "`xg $X data wcs fk5 $2 $3 1e-7 1e-7 yes | tr -d ' \n'`"
+fi
+
+# ---------------------------------------------------------------------------
+if [ -z "$mode" -o "$mode" = regions ]; then
+echo "Regions in image coordinates on a tile other than tile 1"
+# A region saved in image coordinates is written against the tile under
+# its centre (`# tile n') in that tile's pixels. Its sizes and angles must
+# then be what the tile loaded alone gives for the same fk5 region, so the
+# file means the same thing on the mosaic and on the tile. Before the fix
+# sizes kept only the diagonal of the tile's placement and angles were not
+# turned into the tile's frame (Roman wfi18: 186.5 px at 359.27 deg
+# against 191.4 px at 358.74 alone).
+
+# shape name and every argument after the centre, to 6 (or $1)
+# significant digits
+sizes () {
+    grep -E '^(circle|box|ellipse|annulus|bpanda|epanda|cpanda)\(' \
+	| tr -d '"' \
+	| awk -F'[(),]' -v f="%.${1:-6}g" '{ o = $1
+	    for (i = 4; i < NF; i++) if ($i != "") o = o " " sprintf(f, $i)
+	    print o }'
+}
+# the regions on tile <k> of an image-coordinate listing
+ontile () {
+    awk -v k=$1 '/^# tile /{ t = $3; next } t == k'
+}
+regs () { xg $X regions -format ds9 -system $1 -sky fk5 -skyformat degrees; }
+
+# regtile <label> <k> <load-alone> <load-mosaic...>
+regtile () {
+    label=$1; k=$2; alone=$3; shift 3
+    newframe
+    xs -p $X $alone
+    sz=`xg $X fits size`
+    cx=`echo $sz | awk '{print $1 / 2}'`; cy=`echo $sz | awk '{print $2 / 2}'`
+    cat > $tmp/img.reg <<EOT
+image
+circle($cx,$cy,30)
+box($cx,$cy,80,40,30)
+ellipse($cx,$cy,60,25,60)
+bpanda($cx,$cy,20,140,3,20,10,40,20,2,15)
+EOT
+    xs -p $X regions load $tmp/img.reg
+    regs wcs > $tmp/sky.reg
+    aimg=`regs image | sizes`
+    xs -p $X block to 2
+    aimg2=`regs image | sizes 4`
+    xs -p $X block to 1
+
+    newframe
+    for m in "$@"; do xs -p $X $m; done
+    xs -p $X regions load $tmp/sky.reg
+    regs image > $tmp/mimg.reg
+    check "$label: tile $k image sizes and angles as the tile alone" \
+	"$aimg" "`ontile $k < $tmp/mimg.reg | sizes`"
+    xs -p $X block to 2
+    # Blocking scales the region in ref exactly; the tile's WCS pixel size
+    # and rotation are then re-sampled at the blocked centre, which moves
+    # mips24's by ~4e-5 and 0.0003 deg. Compared to 4 digits.
+    check "$label: the same under block 2 (4 digits)" \
+	"$aimg2" "`regs image | ontile $k | sizes 4`"
+    xs -p $X block to 1
+    # image -> fk5 round trip on the mosaic
+    xs -p $X regions delete all
+    xs -p $X regions load $tmp/mimg.reg
+    check "$label: image listing reads back to the same fk5 region" \
+	"`sizes < $tmp/sky.reg`" "`regs wcs | sizes`"
+
+    # the mosaic's tile-k shapes loaded on the tile alone
+    { echo image; ontile $k < $tmp/mimg.reg; } > $tmp/tk.reg
+    newframe
+    xs -p $X $alone
+    xs -p $X regions load $tmp/tk.reg
+    check "$label: tile $k shapes loaded on the tile alone are the fk5 region" \
+	"`sizes < $tmp/sky.reg`" "`regs wcs | sizes`"
+}
+
+# FITS: mips24 is rotated ~1 deg against ch4 and has 2x its pixel size.
+regtile "FITS" 2 "fits data/mips24.nonan.fits" \
+    "mosaic wcs data/ch4.nonan.fits" "mosaic wcs data/mips24.nonan.fits"
+# ASDF on the TAN grid: tile 3 of the distorted synthetic mosaic.
+regtile "synthetic TAN" 3 "asdf mosaicwcs/tile3.asdf" \
+    "mosaic wcs mosaicwcs/tile1.asdf" "mosaic wcs mosaicwcs/tile2.asdf" \
+    "mosaic wcs mosaicwcs/tile3.asdf"
 fi
 
 # ---------------------------------------------------------------------------
