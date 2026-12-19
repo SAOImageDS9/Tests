@@ -6,6 +6,10 @@
 # Parameters dialog's table, and through backup/restore. The unindexed
 # `mask color|mark|range' still set the defaults for the next load.
 #
+# Masks can also be deleted and moved (`mask <n> delete|up|down'), and
+# each one's loadParam record (${frame}.m<n>, what backup reloads) is
+# renumbered to match.
+#
 # Masks here are data/img.fits laid over itself with different marks, so
 # no extra fixtures are needed. Render checks compare saveimage hashes:
 # all masks hidden must equal no masks at all, and mask 1 alone must equal
@@ -117,6 +121,14 @@ xs -p $X mask color red
 xs -p $X mask mark nonzero
 xs -p $X mask load data/img.fits
 only1=`snap only1`
+xs -p $X frame delete all
+xs -p $X frame new
+xs -p $X fits data/img.fits
+xs -p $X mask color blue
+xs -p $X mask mark range
+xs -p $X mask range 0 50
+xs -p $X mask load data/img.fits
+only2=`snap only2`
 
 echo "Each mask keeps its own properties"
 load2
@@ -209,6 +221,75 @@ check "view 2 restored" no "`xg $X mask view 2`"
 check "mark 1 restored" range "`xg $X mask mark 1`"
 check "range 1 restored" "10 20" "`xg $X mask range 1`"
 check "render restored" "$before" "`snap after`"
+
+# rec <n> -- the load-time color in mask n's loadParam record, or none
+rec () {
+    tv "if {[info exists ::[set ::current(frame)].m$1]} {set ::[set ::current(frame)].m$1(mask,color)} else {set _ none}"
+}
+
+echo "Delete and reorder"
+load2
+# source: the later mask wins where both mark, so order shows in the render
+xs -p $X mask blend source
+check "records match masks" "red blue none" "`rec 1` `rec 2` `rec 3`"
+order12=`snap order12`
+xs -p $X mask 1 down
+check "1 down: colors swap" "blue red" "`xg $X mask color 1` `xg $X mask color 2`"
+check "1 down: marks follow" "range nonzero" "`xg $X mask mark 1` `xg $X mask mark 2`"
+check "1 down: records follow" "blue red" "`rec 1` `rec 2`"
+order21=`snap order21`
+if [ "$order21" != "$order12" ]; then got=differs; else got=same; fi
+check "1 down: blend order changes the render" differs "$got"
+xs -p $X mask 2 up
+check "2 up: back to the original order" "red blue" \
+    "`xg $X mask color 1` `xg $X mask color 2`"
+check "2 up: original render" "$order12" "`snap order12b`"
+xs -p $X mask 1 up
+xs -p $X mask 2 down
+check "moves past either end do nothing" "red blue" \
+    "`xg $X mask color 1` `xg $X mask color 2`"
+check "move mask 3" error "`fails mask 3 up`"
+check "delete mask 3" error "`fails mask 3 delete`"
+xs -p $X mask blend screen
+xs -p $X mask 1 delete
+check "delete 1: count" 1 "`xg $X mask count`"
+check "delete 1: mask 2 is now mask 1" "blue range" \
+    "`xg $X mask color 1` `xg $X mask mark 1`"
+check "delete 1: records renumbered" "blue none" "`rec 1` `rec 2`"
+check "delete 1: render = that mask alone" "$only2" "`snap del1`"
+
+echo "Delete and reorder in the dialog"
+load2
+xs -p $X mask open
+printf '.msk.masks.move1.down invoke\n' | xs $X tcl
+check "row > button" "blue red" "`xg $X mask color 1` `xg $X mask color 2`"
+check "table follows the move" "blue red" \
+    "`tv 'list $::maskrow(color,1) $::maskrow(color,2)'`"
+printf '.msk.masks.delete2 invoke\n' | xs $X tcl
+check "row - button" "1 blue" "`xg $X mask count` `xg $X mask color 1`"
+check "table loses the row" "0 1" \
+    "`tv 'list [winfo exists .msk.masks.color2] $::imask(rowcount)'`"
+xs -p $X mask clear
+check "clear removes the records" "none" "`rec 1`"
+
+echo "Backup after reorder and delete"
+load2
+xs -p $X mask 1 down
+before=`snap before2`
+xs -p $X backup $tmp/mask2.bck
+xs -p $X frame delete all
+xs -p $X restore $tmp/mask2.bck
+check "reordered: colors restored" "blue red" \
+    "`xg $X mask color 1` `xg $X mask color 2`"
+check "reordered: render restored" "$before" "`snap after2`"
+load2
+xs -p $X mask 1 delete
+xs -p $X backup $tmp/mask3.bck
+xs -p $X frame delete all
+xs -p $X restore $tmp/mask3.bck
+check "deleted: count restored" 1 "`xg $X mask count`"
+check "deleted: the right mask restored" "blue range" \
+    "`xg $X mask color 1` `xg $X mask mark 1`"
 stop
 
 echo "Command line"
