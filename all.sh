@@ -14,6 +14,7 @@ regions3d.sh
 ciaoregs.sh
 decompress.sh
 pixmask.sh
+mask.sh
 moc.sh
 hips.sh
 hpxproj.sh
