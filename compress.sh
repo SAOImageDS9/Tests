@@ -1,7 +1,9 @@
 #!/bin/bash
 # compress.sh: each compress/* tile-compressed file is loaded next to its
 # funpack'd twin, with the frames locked together; both frames must hold
-# an image, of the same size. (compress2.sh is the same over compress2/.)
+# an image, of the same size, and the same pixels (ioprobe.tcl): ds9's own
+# decompression must agree with funpack's. (compress2.sh is the same over
+# compress2/.)
 
 . "$(dirname "$0")/iolib.sh"
 
@@ -26,6 +28,9 @@ do
 	bad "${f#$where/}: want 2 frames with an image, got $RUN_NONEMPTY ($RUN_SIZES)"
     elif [ "${RUN_SIZES%,*}" != "${RUN_SIZES#*,}" ]; then
 	bad "${f#$where/}: compressed and funpack'd differ in size: $RUN_SIZES"
+    elif ! probe_match "$f" "$(echo "$RUN_PROBES" | sed -n 1p)" ||
+	 ! probe_match "$f" "$(echo "$RUN_PROBES" | sed -n 2p)"; then
+	bad "${f#$where/}: compressed vs funpack'd: $MSG"
     else
 	ok "${f#$where/}"
     fi

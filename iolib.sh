@@ -183,11 +183,11 @@ xpa_probe() {
 }
 
 # xpa_frames: the same report from the running XPA instance -- every
-# frame and its size -- into RUN_NONEMPTY / RUN_SIZES. For a load that
+# frame, its size and probe -- into RUN_NONEMPTY / RUN_SIZES / RUN_PROBES. For a load that
 # makes several frames (multiframe), where `fits size' sees only one.
 xpa_frames() {
     rm -f $IOLOG
-    echo "set f [open $IOLOG w]; foreach fr \$ds9(frames) {puts \$f \"FRAME \$fr [\$fr get fits size]\"}; close \$f" \
+    echo "set f [open $IOLOG w]; foreach fr \$ds9(frames) {puts \$f \"FRAME \$fr [\$fr get fits size]\"}; close \$f; IOProbeTo $IOLOG" \
 	| xpaset $T tcl > /dev/null 2>&1
     iolog_parse
 }

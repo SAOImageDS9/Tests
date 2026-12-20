@@ -4,32 +4,60 @@
 # Photo formats (gif, tiff, jpeg, png) into plain, rgb and 3d frames, by
 # every route, plus AVM (WCS from Astronomy Visualization Metadata). Each
 # case passes or fails (iolib.sh).
+#
+# Content (ioprobe.tcl): every load of the same rose.<format> must hold
+# the same pixels, whatever the route and whether the frame is plain or
+# 3d (an RGB frame is its own key: it keeps the channels). -photo of
+# rose.tiff must match -tiff. An export writes the *displayed* image
+# (scaled and colour-mapped), not the pixel values, so no round trip is
+# compared with the original; only xpaget's tiff and png of the same frame
+# must reload alike. (The export phase chains -- each export is of the
+# previous reload -- so it gets the size check alone.)
 
 . "$(dirname "$0")/iolib.sh"
 
 sl () { [ "$slow" = "1" ] && echo "-sleep 1"; }
 
+# pkey <format> <probe>: the content key; an RGB frame's probe (per
+# channel) is a key of its own
+pkey () {
+    case "$2" in red\[*) echo "$1 rgb" ;; *) echo "$1" ;; esac
+}
+
+# same <label> <format> <probe>
+same () {
+    if probe_match "$(pkey $2 "$3")" "$3"; then ok "$1"; else bad "$1: $MSG"; fi
+}
+
 # CmdLoad <ds9 args>: a one-shot command-line load; stdin passes through
 CmdLoad () {
-    if ds9_cmdline "$@" -sleep .1 $(sl); then ok "$*"; else bad "$*: $MSG"; fi
+    local fmt p
+    if ds9_cmdline "$@" -sleep .1 $(sl); then
+	fmt=$(echo "$*" | grep -oE -- '-(gif|tiff|jpeg|png|photo)' | head -1)
+	fmt=${fmt#-}; [ "$fmt" = photo ] && fmt=tiff
+	same "$*" $fmt "$(echo "$RUN_PROBES" | head -1)"
+    else
+	bad "$*: $MSG"
+    fi
 }
 
 # DoXPA <label> <format> <file>
 DoXPA () {
-    if xpa_load $2 $3; then ok "$1 $2"; else bad "$1 $2: $MSG"; fi
+    if xpa_load $2 $3; then same "$1 $2" $2 "$(xpa_probe)"; else bad "$1 $2: $MSG"; fi
     [ "$slow" = "1" ] && sleep 1
     xpaset -p $T frame clear
 }
 
 # DoXPAStdin <label> <format> <file>
 DoXPAStdin () {
-    if xpa_load -stdin $3 $2; then ok "$1 $2"; else bad "$1 $2: $MSG"; fi
+    if xpa_load -stdin $3 $2; then same "$1 $2" $2 "$(xpa_probe)"; else bad "$1 $2: $MSG"; fi
     [ "$slow" = "1" ] && sleep 1
     xpaset -p $T frame clear
 }
 
 # DoXPAStdout <frame type> <format>: xpaget the current frame as <format>,
-# reload it into a new frame: same size
+# reload it into a new frame: same size; the tiff and png of one frame
+# reload alike
 DoXPAStdout () {
     local orig rc
     rm -f foo.$2
@@ -47,7 +75,12 @@ DoXPAStdout () {
     elif [ "$LOADED_SIZE" != "$orig" ]; then
 	bad "$1 $2: reloaded size '$LOADED_SIZE', original '$orig'"
     else
-	ok "$1 $2"
+	case $2 in
+	    tiff|png)
+		if probe_match "xpaget ${1:-base}" "$(xpa_probe)"; then ok "$1 $2"
+		else bad "$1 $2: lossless exports of one frame differ: $MSG"; fi ;;
+	    *) ok "$1 $2" ;;
+	esac
     fi
     [ "$slow" = "1" ] && sleep 1
     xpaset -p $T frame delete
@@ -79,7 +112,13 @@ doit () {
     elif [ -n "$(echo "$RUN_SIZES" | tr ',' '\n' | sort -u | sed 1d)" ]; then
 	bad "$label: reloaded size differs: $RUN_SIZES"
     else
-	ok "$label ($ntest exports)"
+	local first
+	first=$(echo "$RUN_PROBES" | sed -n 1p)
+	if ! probe_match "$(pkey tiff "$first")" "$first"; then
+	    bad "$label: original: $MSG"
+	else
+	    ok "$label ($ntest exports)"
+	fi
     fi
 }
 

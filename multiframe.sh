@@ -4,7 +4,9 @@
 # `multiframe' loads each image extension of a file into a frame of its
 # own. Every mecube/*.fits is loaded by each route; it passes when the
 # load succeeded and left at least two frames holding an image, all the
-# same size (the fixtures are three same-sized extensions).
+# same size (the fixtures are three same-sized extensions), holding the
+# same pixels by every route (ioprobe.tcl: every frame's fingerprint, in
+# order, against the first route's).
 
 . "$(dirname "$0")/iolib.sh"
 
@@ -31,6 +33,8 @@ frames_ok() {
 	bad "$1: want 2 or more frames with an image, got $RUN_NONEMPTY ($RUN_SIZES)"
     elif [ -n "$(echo "$RUN_SIZES" | tr ',' '\n' | sort -u | sed 1d)" ]; then
 	bad "$1: frames differ in size: $RUN_SIZES"
+    elif ! probe_match "$1" "$(echo "$RUN_PROBES" | tr '\n' '|')"; then
+	bad "$1: $MSG"
     else
 	ok "$1 ($RUN_NONEMPTY frames)"
     fi

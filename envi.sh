@@ -3,7 +3,9 @@
 #
 # ENVI (.hdr + .bsq) by every route, each load given two ways: the header
 # alone (ds9 finds the data file) and header plus data file. Each case
-# passes or fails (iolib.sh).
+# passes or fails (iolib.sh), and every load of a file -- either way, by
+# either route, exported and reloaded -- must hold the same pixels
+# (ioprobe.tcl).
 
 . "$(dirname "$0")/iolib.sh"
 
@@ -20,6 +22,9 @@ fi
 sl=
 [ $slow = "1" ] && sl="-sleep 1"
 
+# same <label> <key> <probe>: ok if <probe> matches <key>'s reference
+same() { if probe_match "$2" "$3"; then ok "$1"; else bad "$1: $MSG"; fi; }
+
 echo
 echo "*** ENVI ***"
 
@@ -32,12 +37,12 @@ for f in $where/*.$ext
 do
     h=${f%.$ext}.hdr
     if ds9_cmdline -$what $h -sleep .1 $sl; then
-	ok "${f#$where/} 1"
+	same "${f#$where/} 1" $f "$(echo "$RUN_PROBES" | head -1)"
     else
 	bad "${f#$where/} 1: $MSG"
     fi
     if ds9_cmdline -$what $h $f -sleep .1 $sl; then
-	ok "${f#$where/} 2"
+	same "${f#$where/} 2" $f "$(echo "$RUN_PROBES" | head -1)"
     else
 	bad "${f#$where/} 2: $MSG"
     fi
@@ -48,7 +53,7 @@ fi
 # Save: load, export, reload into a second frame (header alone, then
 # header and data): both frames hold an image, of the same size
 saveit() {
-    local label=$1; shift
+    local label=$1 key=$2; shift 2
     rm -f foo.hdr foo.bsq
     if ! ds9_cmdline -tile "$@" -$save $what foo.hdr foo.bsq \
 	    -frame new -$what foo.hdr $reload -sleep .1 $sl; then
@@ -59,8 +64,10 @@ saveit() {
 	bad "$label: want 2 frames with an image (original, reloaded), got $RUN_NONEMPTY ($RUN_SIZES)"
     elif [ "${RUN_SIZES%,*}" != "${RUN_SIZES#*,}" ]; then
 	bad "$label: reloaded size differs: $RUN_SIZES"
+    elif ! probe_match $key "$(echo "$RUN_PROBES" | sed -n 1p)"; then
+	bad "$label: original: $MSG"
     else
-	ok "$label"
+	same "$label" $key "$(echo "$RUN_PROBES" | sed -n 2p)"
     fi
 }
 if [ "$1" = "$save" -o -z "$1" ]; then
@@ -68,9 +75,9 @@ phase_begin "Command $save"
 for f in $where/*.$ext
 do
     reload=
-    saveit "${f#$where/} 1" -$what ${f%.$ext}.hdr $f
+    saveit "${f#$where/} 1" $f -$what ${f%.$ext}.hdr $f
     reload=foo.bsq
-    saveit "${f#$where/} 2" -$what ${f%.$ext}.hdr $f
+    saveit "${f#$where/} 2" $f -$what ${f%.$ext}.hdr $f
 done
 phase_end
 fi
@@ -82,10 +89,10 @@ StartDS9
 for f in $where/*.$ext
 do
     h=${f%.$ext}.hdr
-    if xpa_load $what $h; then ok "${f#$where/} 1"; else bad "${f#$where/} 1: $MSG"; fi
+    if xpa_load $what $h; then same "${f#$where/} 1" $f "$(xpa_probe)"; else bad "${f#$where/} 1: $MSG"; fi
     [ $slow = "1" ] && sleep 1
     xpaset -p $T frame clear
-    if xpa_load $what $h $f; then ok "${f#$where/} 2"; else bad "${f#$where/} 2: $MSG"; fi
+    if xpa_load $what $h $f; then same "${f#$where/} 2" $f "$(xpa_probe)"; else bad "${f#$where/} 2: $MSG"; fi
     [ $slow = "1" ] && sleep 1
     xpaset -p $T frame clear
 done

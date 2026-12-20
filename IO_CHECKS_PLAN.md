@@ -24,9 +24,31 @@ Verified: all 19 green (cost ~2%: fits 532s -> 543s). A copy of
 `char.fits` with every pixel +1 fails the XPA route against the
 command-line reference; `short_big.arr` read as `arch=little` fails by
 command line, stdin and XPA with `grid {0 16128 32512 ...}` against
-`{0 63 127 ...}`. Not yet fingerprinted: mosaic*, multiframe, compress*,
-envi, photo (each still has its Tier 1 checks); tiff/asdf/xisf/
-partialtile already compare against stored baselines.
+`{0 63 127 ...}`.
+
+Then the rest (2026-12-20): compress/compress2 (ds9's decompression must
+equal funpack's), envi (header alone, header+data, export round trip,
+XPA), multiframe (every frame's probe, in order; `xpa_frames` now probes
+too), mosaic/mosaicimage (first tile), photo (route against route; plain
+and 3d frames must agree; xpaget's tiff and png of one frame must reload
+alike -- an export writes the *displayed* image, so it is never compared
+with the original, and the export phase chains exports, so it keeps the
+size check only). tiff/asdf/xisf/partialtile already compare against
+stored baselines. All green **except one real finding**:
+
+- **compress2: `DECam_00174717_35.fits.fz` -- ds9 disagrees with
+  funpack/cfitsio on 4068 of 4096 rows.** Its first compressed HDU
+  carries `ZQUANTIZ`/`ZDITHER0` *twice* (cards 22-23: `ZDITHER0 = 9032`;
+  cards 30-31: `ZDITHER0 = 8719`). cfitsio takes the first; fitsy's
+  `FitsHead::find` binary-searches a sorted card index
+  (`fitsy/head.C` `findIndex`), so which duplicate wins is arbitrary, and
+  here it is 8719. Every SUBTRACTIVE_DITHER_1 row is then unquantized
+  with the wrong random offset (recovered from ds9's output: its seed is
+  `(row-1+8718) % 10000`, cfitsio's `(row-1+9031) % 10000`); only the 11
+  GZIP-fallback (lossless) rows and a few others agree. Errors are up to
+  ZSCALE (~1.2 here; ~1278 on row 12). A ds9 fix would make duplicate
+  lookups return the first card, as cfitsio does; until then this test
+  stays FAILED on purpose.
 
 Where things live now:
 
