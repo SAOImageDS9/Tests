@@ -3,14 +3,38 @@
 Status 2026-12-19: **Tiers 0 and 1 done for all 30 io.sh scripts.**
 Every load by every route now passes or fails; every script exits
 non-zero on a failure; `io.sh` runs them all and ends with a per-script
-summary and its own exit status. Tier 2 (content fingerprints) is next.
+summary and its own exit status.
+
+Status 2026-12-20: **Tier 2 (cross-path fingerprints) done for the 19
+scripts on `full.sh` and `arraylib.sh`.** `ioprobe.tcl` fingerprints a
+frame from inside ds9 -- size, depth, bitpix, a 5x5 grid of pixel values
+(and of the last slice of a cube), global minmax, the sky at the centre;
+each channel of an RGB/HSV/HLS frame. It is `-source`d into one-shot runs
+(via `iohook.tcl`) and sourced over XPA by `StartDS9`, so both routes use
+the same code. `probe_match` makes the first fingerprint of a fixture its
+reference and every later route must equal it; a mismatch names the
+first differing word. Keys: `full.sh` uses the file name; the array
+family uses the bracket spec less `arch=`, so `short_little`,
+`short_big`, their `.gz`, stdin, XPA and every export round trip must all
+hold the same pixels. `IOPROBE_DIR=<dir>` keeps the references across
+runs (or across phases run one at a time) -- the hook for stored
+baselines.
+
+Verified: all 19 green (cost ~2%: fits 532s -> 543s). A copy of
+`char.fits` with every pixel +1 fails the XPA route against the
+command-line reference; `short_big.arr` read as `arch=little` fails by
+command line, stdin and XPA with `grid {0 16128 32512 ...}` against
+`{0 63 127 ...}`. Not yet fingerprinted: mosaic*, multiframe, compress*,
+envi, photo (each still has its Tier 1 checks); tiff/asdf/xisf/
+partialtile already compare against stored baselines.
 
 Where things live now:
 
 | File | Role |
 |---|---|
 | `iolib.sh` | tally/exit status, bounded XPA, `StartDS9`/`StopDS9`, `ds9_cmdline`, `cmdline_check`, `xpa_load`, `xpa_frames`, cleanup trap |
-| `iohook.tcl`, `ioreport.tcl` | `-source`d into one-shot runs: Error -> log + exit 3; per-frame size report |
+| `iohook.tcl`, `ioreport.tcl` | `-source`d into one-shot runs: Error -> log + exit 3; per-frame size and probe report |
+| `ioprobe.tcl` | the content fingerprint (`IOProbe`, `IOProbeTo`); `probe_match`/`xpa_probe` in `iolib.sh` |
 | `full.sh` | the six-route driver; `fulla.sh` (`WHO=`) and `partial.sh` (`save=-`) wrap it |
 | `arraylib.sh` | checked helpers for the five array scripts (their case lists unchanged) |
 | `mosaicdrv.sh` | driver for `mosaic.sh`/`mosaicimage.sh`, which are now case lists |

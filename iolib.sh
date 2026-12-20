@@ -12,6 +12,9 @@
 #   ds9_cmdline <ds9 args>                        one-shot `ds9 ... -exit'
 #   StartDS9 / StopDS9                            the long-lived XPA instance
 #   xpa_load [-stdin <file>] <xpaset args>        load over XPA and check it
+#   xpa_probe [frame], probe_match <key> <probe>  content fingerprints
+#                                                 (ioprobe.tcl): every route
+#                                                 must load the same thing
 #
 # Why this exists: before it, these scripts ran ds9 and printed PASSED
 # whatever happened. A failed command-line load opens a modal Error
@@ -28,6 +31,11 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/ds9io.XXXXXX")
 IOLOG=$W/io.log
 HOOK=$IODIR/iohook.tcl
 REPORT=$IODIR/ioreport.tcl
+PROBETCL=$IODIR/ioprobe.tcl
+# IOPROBE_DIR keeps the reference probes across runs (and phases run
+# separately): the first run records, later runs must match it
+PROBEDIR=${IOPROBE_DIR:-$W/probes}
+mkdir -p $PROBEDIR
 DS9OUT=$W/ds9.out
 DS9PID=
 
@@ -120,13 +128,58 @@ nds9() { local n; n=$(xpaaccess -n $T 2>/dev/null); echo ${n:-0}; }
 
 # ---- one-shot command-line runs ------------------------------------------
 
-# iolog_parse: RUN_NONEMPTY and RUN_SIZES from the FRAME lines in $IOLOG
+# iolog_parse: RUN_NONEMPTY and RUN_SIZES from the FRAME lines in $IOLOG,
+# and RUN_PROBES from the PROBE lines: one line per frame that holds an
+# image, in frame order, without the "PROBE <frame>" prefix
 iolog_parse() {
-    RUN_NONEMPTY=0; RUN_SIZES=
+    RUN_NONEMPTY=0; RUN_SIZES=; RUN_PROBES=
     if [ -f $IOLOG ]; then
 	RUN_NONEMPTY=$(awk '$1=="FRAME" && $3>0 && $4>0' $IOLOG | wc -l | tr -d ' ')
 	RUN_SIZES=$(awk '$1=="FRAME" && $3>0 && $4>0 {printf "%s%s %s", (n++?",":""), $3, $4}' $IOLOG)
+	RUN_PROBES=$(awk '$1=="FRAME" && $3>0 && $4>0 {ne[$2]=1}
+	    $1=="PROBE" && ne[$2] {sub(/^PROBE [^ ]* /, ""); print}' $IOLOG)
     fi
+}
+
+# ---- content fingerprints (Tier 2) -------------------------------------------
+#
+# probe_match <key> <probe>: the first probe recorded for <key> (a fixture)
+# is its reference; every later one must equal it. Returns 1 with MSG
+# naming the first difference otherwise. Sets PROBE_FIRST=1 when this
+# probe became the reference.
+probe_match() {
+    local f=$PROBEDIR/$(echo "$1" | tr '/ ' '__')
+    PROBE_FIRST=
+    if [ -z "$2" ]; then
+	MSG="no content probe (frame empty?)"; return 1
+    fi
+    if [ ! -f "$f" ]; then
+	printf '%s\n' "$2" > "$f"; PROBE_FIRST=1; return 0
+    fi
+    [ "$(cat "$f")" = "$2" ] && return 0
+    MSG="content differs from the first route's load: $(probe_diff "$(cat "$f")" "$2")"
+    return 1
+}
+
+# probe_diff <want> <got>: the first differing word and some context
+probe_diff() {
+    awk -v a="$1" -v b="$2" 'BEGIN {
+	na = split(a, A, " "); nb = split(b, B, " ")
+	for (i = 1; i <= na || i <= nb; i++) if (A[i] != B[i]) break
+	s = (i > 4) ? i - 4 : 1
+	wa = wb = ""
+	for (j = s; j < s + 9 && j <= na; j++) wa = wa " " A[j]
+	for (j = s; j < s + 9 && j <= nb; j++) wb = wb " " B[j]
+	printf "word %d: want ...%s... got ...%s...", i, wa, wb
+    }'
+}
+
+# xpa_probe [frame]: the probe of the current frame (or <frame>) of the
+# running instance, on stdout
+xpa_probe() {
+    rm -f $W/probe.out
+    echo "IOProbeTo $W/probe.out ${1:-\$current(frame)}" | xpaset $T tcl > /dev/null 2>&1
+    [ -f $W/probe.out ] && sed -n 's/^PROBE [^ ]* //p' $W/probe.out
 }
 
 # xpa_frames: the same report from the running XPA instance -- every
@@ -232,6 +285,7 @@ StartDS9() {
 	bad "ds9 registered but did not finish starting up within 30s (a dialog?)"
 	finish
     fi
+    echo "source $PROBETCL" | xpaset $T tcl > /dev/null 2>&1
 }
 
 StopDS9() {

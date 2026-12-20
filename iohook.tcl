@@ -11,6 +11,8 @@
 # also has positive evidence that something was loaded: a frame with a
 # size of 0 0 is empty.
 
+source [file join [file dirname [file normalize [info script]]] ioprobe.tcl]
+
 proc Error {message} {
     set f [open $::env(IOLOG) a]
     puts $f "ERROR [string map [list \n { }] $message]"
@@ -23,6 +25,7 @@ proc IOReport {} {
     set f [open $::env(IOLOG) a]
     foreach fr $ds9(frames) {
 	puts $f "FRAME $fr [$fr get fits size]"
+	puts $f "PROBE $fr [IOProbe $fr]"
     }
     close $f
 }

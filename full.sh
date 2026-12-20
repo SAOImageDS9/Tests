@@ -12,9 +12,11 @@
 # WHO=rgb|hsv|hls (set by fulla.sh) loads into that kind of frame instead
 # of a plain one.
 #
-# Exits non-zero if any load failed. This checks *that* something was
-# loaded, and that a round trip keeps its size; it does not yet check the
-# pixels (IO_CHECKS_PLAN.md, Tier 2).
+# Exits non-zero if any load failed. Beyond *that* something loaded,
+# every route must load the same thing: each load is fingerprinted from
+# inside ds9 (ioprobe.tcl: size, depth, bitpix, a grid of pixel values,
+# minmax, the sky at the centre), and the first route's fingerprint of a
+# file is the one the rest must match (IO_CHECKS_PLAN.md, Tier 2).
 
 . "$(dirname "$0")/iolib.sh"
 
@@ -52,6 +54,18 @@ if [ -n "$WHO" ]; then
     startframe="-frame delete -$WHO"
 fi
 
+# loaded <label>: the one-shot run loaded one frame; check its content
+loaded() {
+    local p
+    p=$(echo "$RUN_PROBES" | head -1)
+    if probe_match "$1" "$p"; then ok "$1"; else bad "$1: $MSG"; fi
+}
+
+# xpa_loaded <label>: the same for the current frame of the XPA instance
+xpa_loaded() {
+    if probe_match "$1" "$(xpa_probe)"; then ok "$1"; else bad "$1: $MSG"; fi
+}
+
 echo
 echo "*** $which ***"
 
@@ -63,7 +77,7 @@ phase_begin "Command Line File"
 for f in $where/*.$ext
 do
     if ds9_cmdline -$what $f -sleep .1 $sl; then
-	ok "${f#$where/}"
+	loaded "${f#$where/}"
     else
 	bad "${f#$where/}: $MSG"
     fi
@@ -77,7 +91,7 @@ phase_begin "Stdin File"
 for f in $where/*.$ext
 do
     if ds9_cmdline -$what - -sleep .1 $sl < $f; then
-	ok "${f#$where/}"
+	loaded "${f#$where/}"
     else
 	bad "${f#$where/}: $MSG"
     fi
@@ -102,6 +116,10 @@ do
 	bad "${f#$where/}: want 2 frames with an image (original, reloaded), got $RUN_NONEMPTY ($RUN_SIZES)"
     elif [ "${RUN_SIZES%,*}" != "${RUN_SIZES#*,}" ]; then
 	bad "${f#$where/}: reloaded size differs: $RUN_SIZES"
+    elif ! probe_match "${f#$where/}" "$(echo "$RUN_PROBES" | sed -n 1p)"; then
+	bad "${f#$where/}: original: $MSG"
+    elif ! probe_match "${f#$where/}" "$(echo "$RUN_PROBES" | sed -n 2p)"; then
+	bad "${f#$where/}: reloaded: $MSG"
     else
 	ok "${f#$where/}"
     fi
@@ -116,7 +134,7 @@ StartDS9 $startframe
 for f in $where/*.$ext
 do
     if xpa_load $what $f; then
-	ok "${f#$where/}"
+	xpa_loaded "${f#$where/}"
     else
 	bad "${f#$where/}: $MSG"
     fi
@@ -134,7 +152,7 @@ StartDS9 $startframe
 for f in $where/*.$ext
 do
     if xpa_load -stdin $f $what; then
-	ok "${f#$where/}"
+	xpa_loaded "${f#$where/}"
     else
 	bad "${f#$where/}: $MSG"
     fi
@@ -156,6 +174,8 @@ do
     rm -f foo.fits
     if ! xpa_load $what $f; then
 	bad "${f#$where/}: $MSG"
+    elif ! probe_match "${f#$where/}" "$(xpa_probe)"; then
+	bad "${f#$where/}: original: $MSG"
     else
 	orig=$LOADED_SIZE
 	xpaget $T $what > foo.fits
@@ -168,6 +188,8 @@ do
 		bad "${f#$where/}: reload: $MSG"
 	    elif [ "$LOADED_SIZE" != "$orig" ]; then
 		bad "${f#$where/}: reloaded size '$LOADED_SIZE', original '$orig'"
+	    elif ! probe_match "${f#$where/}" "$(xpa_probe)"; then
+		bad "${f#$where/}: reloaded: $MSG"
 	    else
 		ok "${f#$where/}"
 	    fi
