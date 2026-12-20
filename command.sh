@@ -1,3 +1,4 @@
+. "$(dirname "$0")/iolib.sh"   # ds9_run: a failed option fails, in seconds
 echo "Command Line Options Tests"
 
 initit () {
@@ -11,8 +12,13 @@ testit () {
 }
 
 doit () {
-    eval timeout 60s ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits "$opt" -exit
-    echo "PASSED"
+    if eval ds9_run -zscale fits/img.fits "$opt"; then
+	ok "$tt"
+    elif [ "$tt" = exit -o "$tt" = version ] && [ "$RUN_RC" = 0 ]; then
+	ok "$tt"	# -quit and -version leave before the end of the command line, as they should
+    else
+	bad "$tt: $MSG"
+    fi
     echo ""
     if [ $slow = "1" ]; then
 	sleep 1
@@ -3617,3 +3623,4 @@ fi
 
 rm -rf foo.*
 echo "DONE"
+finish

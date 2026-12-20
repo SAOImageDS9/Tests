@@ -1,3 +1,5 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 testit () {
     echo "Test $1 $2 $3 $4 $5"
     xpaset -p DS9Test regions format $1
@@ -16,7 +18,7 @@ testit () {
     then
 	echo "PASSED"
     else
-        echo "FAILED"
+        bad "regions $1 $2 $3 $4 $5: saved file differs"
 	echo "$o"
     fi
     rm -f ${5}.out
@@ -40,7 +42,7 @@ testit2 () {
     then
 	echo "PASSED"
     else
-        echo "FAILED"
+        bad "regions $1 $2 $3 $4 $5: saved file differs"
 	echo "$o"
     fi
     rm -f ${5}.out
@@ -63,7 +65,7 @@ testit3 () {
     then
 	echo "PASSED"
     else
-        echo "FAILED"
+        bad "regions $1 $2 $3 $4 $5: saved file differs"
 	echo "$o"
     fi
     rm -f foo.reg.out
@@ -82,22 +84,7 @@ echo "*** regions.sh ***"
 echo $(pwd)
 
 echo "Starting DS9..."
-if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -prefs auto recovery no &
-
-    i=1
-    while [ "$i" -le 10 ]
-    do
-        sleep 2
-        if [ `xpaaccess DS9Test` = yes ]
-        then
-	    break
-        fi
-
-        i=`expr $i + 1`
-    done
-    sleep 1
-fi
+StartDS9
 
 if [ "$1" = "ds9" -o -z "$1" ]; then
 echo
@@ -206,7 +193,7 @@ xpaset -p DS9Test regions system image
 xpaset -p DS9Test regions file regions/ds9.glyph.image.reg
 xpaset -p DS9Test regions save foo.glyph.reg
 o=`diff -w regions/ds9.glyph.parent.reg foo.glyph.reg`
-if [ "$o" = "" ]; then echo "PASSED"; else echo "FAILED"; echo "$o"; fi
+if [ "$o" = "" ]; then echo "PASSED"; else bad "glyph relative paths: saved file differs"; echo "$o"; fi
 rm -f foo.glyph.reg
 
 # other formats keep glyphs as plain points
@@ -217,7 +204,7 @@ xpaset -p DS9Test regions format ds9
 echo "Test glyph shape"
 xpaset -p DS9Test regions shape glyph point
 o=`xpaget DS9Test regions shape`
-if [ "$o" = "glyph point" ]; then echo "PASSED"; else echo "FAILED"; echo "$o"; fi
+if [ "$o" = "glyph point" ]; then echo "PASSED"; else bad "glyph shape: got '$o'"; fi
 xpaset -p DS9Test regions shape circle
 
 # backup copies glyph files and restores from the copies
@@ -240,7 +227,7 @@ xpaset -p DS9Test regions system image
 xpaset -p DS9Test regions save foo.glyph.reg
 n=`grep -c "point=glyph.*foo.glyph.bck.dir/Frame1/glyph_glyph_" foo.glyph.reg`
 if [ "$n" != "4" ]; then o="$o restored $n of 4 copied glyphs"; fi
-if [ "$o" = "" ]; then echo "PASSED"; else echo "FAILED"; echo "$o"; cat foo.glyph.reg; fi
+if [ "$o" = "" ]; then echo "PASSED"; else bad "glyph backup: restored file differs"; echo "$o"; cat foo.glyph.reg; fi
 xpaset -p DS9Test regions deleteall
 rm -rf foo.glyph.reg foo.glyph.bck foo.glyph.bck.dir
 fi

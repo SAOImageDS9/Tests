@@ -1,21 +1,9 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 echo "XPA Tests"
 
 echo "Starting DS9..."
-if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -prefs auto recovery no -title DS9Test -tcl&
-
-    i=1
-    while [ "$i" -le 10 ]
-	do
-	sleep 2
-	if [ `xpaaccess DS9Test` = yes ]; then
-	    break
-	fi
-
-	i=`expr $i + 1`
-    done
-fi
-
+StartDS9 -tcl
 echo 'set ::ihttp(timeout) 20000' | xpaset DS9Test tcl
 
 
@@ -28,7 +16,7 @@ testit () {
 	then
 	    echo "PASSED"
 	else
-            echo "FAILED"
+	    bad "$1: output differs from xpa/$1.xpa"
 	    echo "$o"
 	fi
     else

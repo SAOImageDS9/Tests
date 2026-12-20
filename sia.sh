@@ -1,3 +1,4 @@
+. "$(dirname "$0")/iolib.sh"   # ds9_run: a failed option fails, in seconds
 echo "Simple Image Access Options Tests"
 
 testit () {
@@ -7,8 +8,7 @@ testit () {
 }
 
 doit () {
-    eval ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits "$opt" -exit
-    echo "PASSED"
+    if eval ds9_run -zscale fits/img.fits "$opt"; then ok "$tt"; else bad "$tt: $MSG"; fi
     echo ""
 }
 
@@ -34,3 +34,4 @@ doit
 tt="-sia cxc -sia current cxc -sia sky fk4 -sia mast -header"
 testit "$tt"
 doit
+finish

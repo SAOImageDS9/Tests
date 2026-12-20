@@ -1,16 +1,6 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 testit () {
-    if [ `xpaaccess DS9Test` = no ]; then
-        i=1
-        while [ "$i" -le 10 ]
-            do
-            sleep 2
-            if [ `xpaaccess DS9Test` = yes ]; then
-                break
-            fi
-
-            i=`expr $i + 1`
-        done
-    fi
     read
     echo -n "  numerics no"
     xpaset -p DS9Test colorbar numerics no
@@ -31,7 +21,7 @@ testit () {
     xpaset -p DS9Test colorbar center 1
     read
     echo "...done"
-    xpaset -p DS9Test exit
+    StopDS9
 }
 
 echo "Starting..."
@@ -39,84 +29,84 @@ echo "Starting..."
 tt="none"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no&
+StartDS9 -frame delete -view colorbar no
 testit
 fi
 
 tt="cbh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete &
+StartDS9 -frame delete
 testit
 fi
 
 tt="cbv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical&
+StartDS9 -frame delete -colorbar vertical
 testit
 fi
 
 tt="cbhgrh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -view graph horizontal yes&
+StartDS9 -frame delete -view graph horizontal yes
 testit
 fi
 
 tt="cbhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -view graph vertical yes&
+StartDS9 -frame delete -view graph vertical yes
 testit
 fi
 
 tt="cbhgrhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -view graph horizontal yes -view graph vertical yes&
+StartDS9 -frame delete -view graph horizontal yes -view graph vertical yes
 testit
 fi
 
 tt="cbvgrh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical -view graph horizontal yes&
+StartDS9 -frame delete -colorbar vertical -view graph horizontal yes
 testit
 fi
 
 tt="cbvgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical  -view graph vertical yes&
+StartDS9 -frame delete -colorbar vertical  -view graph vertical yes
 testit
 fi
 
 tt="cbvgrhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -colorbar vertical -view graph horizontal yes -view graph vertical yes&
+StartDS9 -frame delete -colorbar vertical -view graph horizontal yes -view graph vertical yes
 testit
 fi
 
 tt="grh"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no -view graph horizontal yes&
+StartDS9 -frame delete -view colorbar no -view graph horizontal yes
 testit
 fi
 
 tt="grv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no -view graph vertical yes&
+StartDS9 -frame delete -view colorbar no -view graph vertical yes
 testit
 fi
 
 tt="grhgrv"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
-ds9 -title DS9Test -prefs auto recovery no -frame delete -view colorbar no -view graph horizontal yes -view graph vertical yes&
+StartDS9 -frame delete -view colorbar no -view graph horizontal yes -view graph vertical yes
 testit
 fi
-
+finish

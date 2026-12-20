@@ -363,7 +363,53 @@ reported FAILED with its name, in each phase, and `io.sh` exits non-zero.
 
 # Chapter 2: the rest of `all.sh`
 
-Status 2026-12-21: **survey and plan; nothing changed yet.**
+Status 2026-12-21: **Tier 0 done** (branch `all-checks`). The survey and
+plan follow the results.
+
+## Tier 0 results
+
+What changed:
+
+- `iolib.sh`: `XPA_STRICT=1` makes every `xpaset`/`xpaget` that fails a
+  failure of the script, with ds9's error text, without editing the
+  calls; a script that ends in `echo DONE` instead of `finish` still
+  reports and exits non-zero. `xpa_expect_fail` for deliberate errors.
+  `ds9_run`/`run_ds9` (a one-shot run must get through its command line;
+  `-source iohook.tcl` turns an Error dialog into exit 3 with the
+  message) and `load_ds9` (and must load an image).
+- Strict XPA + iolib's `StartDS9`: xpa, regions, regions3d, ciaoregs,
+  plot, pdf, plotpdf, print, vo, analysis, scale, posang, wcs, wcs2,
+  layout{none,one,multi,nomulti}. Their diff/dialog FAILED paths call
+  `bad`.
+- Checked one-shot runs: command (`doit`), sia, cat (incl. the glyph
+  runs), parse and crop (KillIt gone; each load must leave an image),
+  matrix, align, lock, prefs; backup's round trip now also requires the
+  restored frames to hold the same pixels (ioprobe). mask.sh exits 1 on
+  failure.
+- `all.sh` is a runner: per-suite rc and time, summary, non-zero exit;
+  `all.sh xpa.sh cat.sh` runs a subset, `SKIP="io.sh"` leaves some out.
+
+(Correction to the survey below: backup.sh does not skip itself without
+`$TEMP`; it defaults it.)
+
+First run, 2026-12-20, everything but io.sh: **42 suites, 6 failed,
+69 min.** Every failure says why:
+
+| Failure | Cause | Kind |
+|---|---|---|
+| xpa, command, cat, pdf: `catalog ...: Unable to load catalog ...: vizier.cds.unistra.fr returned 404 Not Found` | CDS VizieR down | environment |
+| xpa `nameserver`: `m51` resolves to nothing; command `nameserver`, `dsseso`, `vlss` time out; samp `dsseso`, `dssstsci`, `footprint`, `sia`, `skyview` time out | name resolution goes through CDS (Sesame) | environment (command `nvss` timed out once, passed on rerun) |
+| xpa: `catalog load foo.xml` / `import rdb foo.rdb` / `import tsv foo.tsv`: Unable to open file | those files are written by earlier catalog saves, which had nothing to save with CDS down | environment (cascade) |
+| command `vla`: `Unable to load fits /tmp/ds9....fits` | the VLA FIRST server returned something that is not FITS | environment |
+| xpa `cd`: `/Users/joye/Tests` vs this checkout | baseline records its author's path | known |
+| xpa `prefs`: `auto recovery` yes vs no; `threads` 8 vs 24 | the script starts ds9 with `-prefs auto recovery no` (the baseline predates that); threads is the CPU count | known |
+| xpa `multicolor`: `multicolor system wcsa`...`wcsz` read back as themselves, baseline says `image` | behaviour changed since the baseline (2026-07-31); fits/img.fits has no alternate WCS, so the old answer fell back to `image` | **to decide**: re-baseline, or a regression |
+| backup `mecube stdin`, `mecube original stdin`: restored depth 1, want 3 | **ds9 bug.** From a file, `-backup` copies the original MEF (4 HDUs) and restores it in mecube mode. From stdin it writes the data as one 3-D primary image `(3,256,256)` but the restore script still loads it with `file,mode {ext cube}`, which sees one plane | ds9 bug |
+| command `version` | `-version` leaves before the end of the command line, as `-quit` does | test bug, fixed |
+
+Also fixed: a timeout's message quoted timeout(1)'s own "Command timed
+out." as if ds9 had said it; it now reads "timed out after 60s: a network
+service not answering, or a dialog the hook does not catch".
 
 `io.sh` now fails when it should. The other ~45 scripts in `all.sh` are a
 mix: a dozen recent ones check real results, and the older majority are

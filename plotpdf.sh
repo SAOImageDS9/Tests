@@ -1,24 +1,12 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 echo "PDF Plot Tests"
 
 title=DS9Test
 
 
 echo "Starting DS9..."
-if [ `xpaaccess ${title}` = no ]; then
-    ds9 -title ${title} -title ${title} -prefs auto recovery no -tcl&
-
-    i=1
-    while [ "$i" -le 10 ]
-	do
-	sleep 2
-	if [ `xpaaccess ${title}` = yes ]; then
-	    break
-	fi
-
-	i=`expr $i + 1`
-    done
-fi
-
+StartDS9 -tcl
 testit () {
     if [ -f xpa/${1}.xpa ]
     then
@@ -27,7 +15,7 @@ testit () {
 	then
 	    echo "PASSED"
 	else
-            echo "FAILED"
+	    bad "$1: output differs from xpa/$1.xpa"
 	    echo "$o"
 	fi
     else

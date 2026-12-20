@@ -87,8 +87,20 @@ phase_end() {
 	echo "FAILED ($phase_fail of $((phase_pass+phase_fail)))"
     fi
 }
+# fold strict-mode XPA failures into the tally, once
+__xpa_tally() {
+    local line
+    [ -s "$__xpafailed" ] || return 0
+    while read -r line; do
+	fail=$((fail+1)); failed_names="$failed_names
+    XPA: $line"
+    done < $__xpafailed
+    : > $__xpafailed
+}
 # the last line of a script, and its exit status (the trap cleans up)
 finish() {
+    FINISHED=1
+    __xpa_tally
     [ -n "$IO_SAVE" ] && base_save
     [ $nobase != 0 ] && echo "note: $nobase loads had no baseline in io/$IOSUITE.io (IO_SAVE=1 records them)"
     echo "PASSED $pass, FAILED $fail"
@@ -135,8 +147,45 @@ __xpawatch() {
     fi
     return $1
 }
-xpaset() { $TMOUT ${TMOUT:+$XPA_TIMEOUT} "$__xpaset" "$@"; __xpawatch $?; }
-xpaget() { $TMOUT ${TMOUT:+$XPA_TIMEOUT} "$__xpaget" "$@"; __xpawatch $?; }
+xpaset() { __xpa "$__xpaset" "$@"; }
+xpaget() { __xpa "$__xpaget" "$@"; }
+
+# XPA_STRICT=1 (the older all.sh scripts, which never looked at an XPA
+# call's status): every xpaset/xpaget that fails is a failure of the
+# script, recorded with ds9's error text in $__xpafailed (a file: calls
+# in pipelines and $(...) count too) and reported by finish, or at exit
+# for a script that never calls it. The script's own calls need no edit.
+# A call meant to fail goes through xpa_expect_fail, which records it if
+# it succeeds instead. iolib's own probing calls pass XPA_STRICT= .
+__xpafailed=$W/.xpafailed
+__xpa() {
+    local tool=$1 rc
+    shift
+    if [ -z "$XPA_STRICT" ]; then
+	$TMOUT ${TMOUT:+$XPA_TIMEOUT} "$tool" "$@"
+	__xpawatch $?
+	return
+    fi
+    $TMOUT ${TMOUT:+$XPA_TIMEOUT} "$tool" "$@" 2> $W/.xpaerr
+    rc=$?
+    [ -s $W/.xpaerr ] && cat $W/.xpaerr >&2
+    if [ -n "$XPA_EXPECT_FAIL" ]; then
+	[ $rc = 0 ] && __xpafail "${tool##*/} $*: succeeded, but was expected to fail"
+    elif [ $rc != 0 ]; then
+	local why
+	why=$(tr '\n\r' '  ' < $W/.xpaerr | sed 's/XPA\$ERROR *//; s/ *(DS9:[^)]*)//g' | cut -c1-160)
+	[ $rc = 124 ] && why="timed out after ${XPA_TIMEOUT}s"
+	__xpafail "${tool##*/} $*: rc $rc${why:+: $why}"
+    fi
+    __xpawatch $rc
+}
+__xpafail() {
+    printf '%s\n' "$1" >> $__xpafailed
+    echo "  FAIL $1" >&2
+}
+xpa_expect_fail() { XPA_EXPECT_FAIL=1 "$@"; }
+# xpa_failures: how many strict-mode XPA calls failed
+xpa_failures() { [ -f $__xpafailed ] && wc -l < $__xpafailed | tr -d ' ' || echo 0; }
 # how many ds9s answer to $T. (xpaaccess -n exits non-zero when it finds
 # one, so `|| echo 0' would print a second number.)
 nds9() { local n; n=$(xpaaccess -n $T 2>/dev/null); echo ${n:-0}; }
@@ -244,6 +293,25 @@ xpa_frames() {
 #   RUN_SIZES     their sizes, "w h,w h,..."
 # stdin passes through, so `cat f | ds9_cmdline -fits -' works.
 ds9_cmdline() {
+    __ds9_oneshot "$@" || return 1
+    if [ "$RUN_NONEMPTY" -ge 1 ]; then
+	MSG=; return 0
+    fi
+    MSG="ds9 exited cleanly but no frame holds an image"
+    return 1
+}
+
+# ds9_run <ds9 args>: ds9_cmdline without the image requirement, for runs
+# that only have to get through their command line (command.sh's option
+# tests, lock, align, ...): 0 when ds9 reached the end and exited cleanly.
+ds9_run() { __ds9_oneshot "$@"; }
+
+# run_ds9 <ds9 args>: ds9_run, and ok/bad on it, labelled by the args
+run_ds9() { if ds9_run "$@"; then ok "$*"; else bad "$*: $MSG"; fi; }
+# load_ds9 <ds9 args>: ds9_cmdline (an image must load), and ok/bad on it
+load_ds9() { if ds9_cmdline "$@"; then ok "$* ($RUN_SIZES)"; else bad "$*: $MSG"; fi; }
+
+__ds9_oneshot() {
     rm -f $IOLOG
     IOLOG=$IOLOG $TMOUT ${TMOUT:+${DS9_TIMEOUT}s} \
 	ds9 -title $T -prefs auto recovery no -source $HOOK \
@@ -251,14 +319,15 @@ ds9_cmdline() {
     RUN_RC=$?
     iolog_parse
     case $RUN_RC in
-	0)  if [ "$RUN_NONEMPTY" -ge 1 ]; then
+	0)  if [ -f $IOLOG ]; then
 		MSG=; return 0
 	    fi
-	    MSG="ds9 exited cleanly but no frame holds an image"
-	    [ -f $IOLOG ] || MSG="ds9 exited cleanly but never reached the end of its command line" ;;
+	    MSG="ds9 exited cleanly but never reached the end of its command line" ;;
 	3)  MSG=$(sed -n 's/^ERROR //p' $IOLOG | head -1) ;;
-	124) MSG="timed out after ${DS9_TIMEOUT}s (blocked on a dialog the hook does not catch?)"
-	    [ -s $DS9OUT ] && MSG="$MSG; ds9 said: $(head -c 200 $DS9OUT | tr '\n' ' ')" ;;
+	124) MSG="timed out after ${DS9_TIMEOUT}s: a network service not answering, or a dialog the hook does not catch"
+	    # (timeout(1)'s own "Command timed out." is not ds9 talking)
+	    __said=$(grep -v '^Command timed out\.$' $DS9OUT | head -c 200 | tr '\n' ' ')
+	    [ -n "$__said" ] && MSG="$MSG; ds9 said: $__said" ;;
 	*)  MSG="ds9 exited $RUN_RC (crashed?)"
 	    [ -s $DS9OUT ] && MSG="$MSG; ds9 said: $(head -c 200 $DS9OUT | tr '\n' ' ')" ;;
     esac
@@ -321,7 +390,7 @@ StartDS9() {
     # hid this most of the time. ds9(init) drops to 0 once startup is done.
     rm -f $W/ready
     for i in $(seq 1 60); do
-	echo "if {!\$ds9(init)} {close [open $W/ready w]}" | xpaset $T tcl > /dev/null 2>&1
+	echo "if {!\$ds9(init)} {close [open $W/ready w]}" | XPA_STRICT= xpaset $T tcl > /dev/null 2>&1
 	[ -f $W/ready ] && break
 	sleep .5
     done
@@ -334,7 +403,7 @@ StartDS9() {
 
 StopDS9() {
     [ -z "$DS9PID" ] && return
-    xpaset -p $T exit > /dev/null 2>&1
+    XPA_STRICT= xpaset -p $T exit > /dev/null 2>&1
     local i
     for i in $(seq 1 40); do
 	[ "$(nds9)" = 0 ] && break
@@ -347,7 +416,7 @@ StopDS9() {
 }
 
 # fits size of the current frame, "0 0" when it is empty
-cursize() { xpaget $T fits size 2>/dev/null | tr -d '\r'; }
+cursize() { XPA_STRICT= xpaget $T fits size 2>/dev/null | tr -d '\r'; }
 
 # xpa_load [-stdin <file>] <xpaset args>: load into the current frame,
 # which must be empty (a clear that silently failed would otherwise let
@@ -385,6 +454,16 @@ xpa_load() {
 iocleanup() {
     local rc=$?
     trap - EXIT
+    # a script that ends without finish (the older ones end with `echo
+    # DONE') still reports, and still fails on any failure
+    if [ -z "$FINISHED" ]; then
+	__xpa_tally
+	if [ $fail != 0 ] || [ $pass != 0 ]; then
+	    echo "PASSED $pass, FAILED $fail"
+	    [ $fail != 0 ] && echo "Failures:$failed_names"
+	fi
+	[ $fail != 0 ] && [ $rc = 0 ] && rc=1
+    fi
     StopDS9
     rm -rf "$W" foo.*
     rm -rf ~/$T.auto ~/$T.auto.dir

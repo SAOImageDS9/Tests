@@ -1,3 +1,4 @@
+. "$(dirname "$0")/iolib.sh"   # each backup must restore the same frames
 # ds9 reads $TEMP to pick its own temp directory. On Windows that is
 # already a native path; overwriting it with a POSIX one makes ds9
 # normalize it to C:/tmp, which does not exist, and ds9 then falls back
@@ -15,39 +16,45 @@ else
     towin () { printf '%s\n' "$1"; }
 fi
 
+# roundtrip <label> <ds9 load args>: load and -backup, then -restore. Both
+# runs must load an image, and the restore must bring back the same
+# frames holding the same pixels (ioprobe.tcl). Stdin passes through.
+roundtrip () {
+    local label=$1 before
+    shift
+    rm -rf foo.bck*
+    if ! ds9_cmdline "$@" -backup foo.bck -sleep 1; then
+	bad "$label: backup: $MSG"
+    elif [ ! -s foo.bck ]; then
+	bad "$label: -backup wrote nothing"
+    else
+	before=$RUN_PROBES
+	if ! ds9_cmdline -restore foo.bck -sleep 1 < /dev/null; then
+	    bad "$label: restore: $MSG"
+	elif [ "$RUN_PROBES" != "$before" ]; then
+	    bad "$label: restored frames differ: $(probe_diff "$before" "$RUN_PROBES")"
+	else
+	    ok "$label"
+	fi
+    fi
+    rm -rf foo.bck*
+}
+
 testfull () {
 # $1 title
 # $2 type
 # $3 file
 # $4 params
 # $5 cmd
-    echo -n "$1"
-    echo -n "."
-    ds9 -title DS9Test -prefs auto recovery no $5 -$2 $3$4 -backup foo.bck -sleep 1 -exit
-    echo -n "*"
-    ds9 -title DS9Test -prefs auto recovery no -restore foo.bck -sleep 1 -exit
-    rm -rf foo.bck*
-    echo -n "."
-    cat $3 | timeout 10s ds9 -title DS9Test -prefs auto recovery no $5 -$2 -$4 -backup foo.bck -sleep 1 -exit
-    echo -n "*"
-    ds9 -title DS9Test -prefs auto recovery no -restore foo.bck -sleep 1 -exit
-    rm -rf foo.bck*
-    echo -n "."
-    echo "PASSED"
+    roundtrip "$1" $5 -$2 $3$4
+    roundtrip "$1 stdin" $5 -$2 -$4 < $3
 }
 
 testhalf () {
 # $1 title
 # $2 type
 # $3 file
-    echo -n "$1"
-    echo -n "."
-    ds9 -title DS9Test -prefs auto recovery no -$2 ${3%.arr}.hdr $3 -backup foo.bck -sleep 1 -exit
-    echo -n "*"
-    ds9 -title DS9Test -prefs auto recovery no -restore foo.bck -sleep 1 -exit
-    rm -rf foo.bck*
-    echo -n "."
-    echo "PASSED"
+    roundtrip "$1" -$2 ${3%.arr}.hdr $3
 }
 
 echo
@@ -131,14 +138,14 @@ if [ "$1" = "old" -o -z "$1" ]; then
     do
 	echo -n "Testing $f..."
 	rm -f "$DS9_TEST_LOG"
-	timeout 60s ds9 -title DS9Test -prefs auto recovery no \
-	    -source aux/autoanswer.tcl -restore $f \
-	    -source aux/restorecheck.tcl -exit
-	if grep -q "^restored: .* loaded [1-9]" "$DS9_TEST_LOG" 2>/dev/null && \
+	if ! ds9_run -source aux/autoanswer.tcl -restore $f \
+	    -source aux/restorecheck.tcl; then
+	    bad "$f: $MSG"
+	elif grep -q "^restored: .* loaded [1-9]" "$DS9_TEST_LOG" 2>/dev/null && \
 	    ! grep -q "^DIALOG:" "$DS9_TEST_LOG"; then
-	    echo "PASSED"
+	    ok "$f"
 	else
-	    echo "FAILED"
+	    bad "$f: nothing restored, or a dialog came up"
 	    grep -v "^autoanswer:" "$DS9_TEST_LOG" 2>/dev/null
 	fi
     done
@@ -147,3 +154,4 @@ if [ "$1" = "old" -o -z "$1" ]; then
 fi
 
 echo "DONE"
+finish
