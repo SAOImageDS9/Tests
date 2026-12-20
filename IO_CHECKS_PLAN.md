@@ -77,6 +77,17 @@ So, as `xpa.sh` keeps `xpa/<name>.xpa`, each suite keeps
 - tiff/asdf/xisf/partialtile keep their own per-fixture `.sav` truth and
   write no `io/` file.
 
+Status 2026-12-21: **array scripts folded.** array, cubearray and
+{rgb,hsv,hls}array were five ~400-line lists differing in four settings;
+they are now 16 lines each over `arraydrv.sh`. Proven equivalent by
+running old and new with stub helpers that only print their calls: array
+and cubearray trace identically (278 calls), and the rgb/hsv/hls traces
+differ only where intended -- their "backward compatibility" loads
+(`array rgb ...`, `array new rgb ...`, by XPA and XPA stdin) were bare
+`xpaset`s nobody checked; they are now checked loads (`DoXPA`/`DoXPAStdin`
+take the old spelling as an optional command) that must hold the same
+pixels as the `rgbarray` load of the same file.
+
 Where things live now:
 
 | File | Role |
@@ -85,7 +96,8 @@ Where things live now:
 | `iohook.tcl`, `ioreport.tcl` | `-source`d into one-shot runs: Error -> log + exit 3; per-frame size and probe report |
 | `ioprobe.tcl` | the content fingerprint (`IOProbe`, `IOProbeTo`); `probe_match`/`xpa_probe` in `iolib.sh` |
 | `full.sh` | the six-route driver; `fulla.sh` (`WHO=`) and `partial.sh` (`save=-`) wrap it |
-| `arraylib.sh` | checked helpers for the five array scripts (their case lists unchanged) |
+| `arraylib.sh` | checked helpers for the five array scripts |
+| `arraydrv.sh` | their phases and cases, generated from the type list; each array script is now its settings (command, fixture dir, spec, frame type) |
 | `mosaicdrv.sh` | driver for `mosaic.sh`/`mosaicimage.sh`, which are now case lists |
 | `io.sh` | runner; `IO_SAVE=1` records baselines |
 | `io/<suite>.io` | stored content baselines (`key<TAB>probe`) |

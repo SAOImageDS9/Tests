@@ -6,8 +6,7 @@
 #   ext    the extension of the scratch file a round trip writes
 #   who    the frame type (rgb, hsv, hls), or empty for a plain frame
 #
-# The suites' own case lists are unchanged; what changed is that each case
-# now passes or fails:
+# The phases and cases are arraydrv.sh's; each case passes or fails:
 #
 #   CmdLoad <ds9 args>        a one-shot command-line load (was a ds9
 #                             started in the background and quit by KillIt,
@@ -16,7 +15,9 @@
 #                             cleanly and exits 0)
 #   initit/testit/doit        export, reload; every reloaded frame must
 #                             hold an image of the original's size
-#   DoXPA/DoXPAStdin          load over XPA
+#   DoXPA/DoXPAStdin          load over XPA (an optional last argument
+#                             replaces the command `$what', for the old
+#                             spelling `array rgb ...')
 #   DoXPAStdout               load, xpaget, reload: same size
 #
 # And every load must hold the same pixels as every other load of the same
@@ -58,7 +59,7 @@ CmdLoad () {
 
 DoXPA () {
     echo "$1"
-    if xpa_load $what $2; then
+    if xpa_load ${3:-$what} $2; then
 	probed "$1" "$(akey "$2")" "$(xpa_probe)"
     else
 	bad "$1: $MSG"
@@ -69,7 +70,7 @@ DoXPA () {
 
 DoXPAStdin () {
     echo "$1"
-    if xpa_load -stdin $2 $what $3; then
+    if xpa_load -stdin $2 ${4:-$what} $3; then
 	probed "$1" "$(akey "$3")" "$(xpa_probe)"
     else
 	bad "$1: $MSG"
