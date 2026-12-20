@@ -4,6 +4,14 @@ echo "Command Line Options Tests"
 initit () {
     echo "Testing $1"
     unset opt
+    : > $EXPECTF
+}
+# expect <xpaget command> <answer>: at the end of the section's ds9 run,
+# `xpaget ds9 <command>' must give <answer> (asked inside ds9 by iohook.tcl)
+EXPECTF=$W/command.expect
+export IOEXPECT=$EXPECTF
+expect () {
+    printf '%s\t%s\n' "$1" "$2" >> $EXPECTF
 }
 
 testit () {
@@ -13,7 +21,11 @@ testit () {
 
 doit () {
     if eval ds9_run -zscale fits/img.fits "$opt"; then
-	ok "$tt"
+	if grep -q '^EXPECT bad' $IOLOG; then
+	    bad "$tt: $(sed -n 's/^EXPECT bad //p' $IOLOG | tr '\n' ';' | sed 's/;$//')"
+	else
+	    ok "$tt$(awk '$1=="EXPECT"{n++} END{if(n) printf " (%d read back)", n}' $IOLOG)"
+	fi
     elif [ "$tt" = exit -o "$tt" = version ] && [ "$RUN_RC" = 0 ]; then
 	ok "$tt"	# -quit and -version leave before the end of the command line, as they should
     else
@@ -273,6 +285,7 @@ testit "-bin lock no"
 testit "-bin close"
 testit "-frame delete"
 
+expect "bin lock" "no"
 doit
 fi
 
@@ -307,6 +320,8 @@ testit "-block lock yes"
 testit "-block lock no"
 testit "-block close"
 
+expect "block" "1"
+expect "block lock" "no"
 doit
 fi
 
@@ -492,6 +507,7 @@ testit "-cmap favorite clear"
 testit "-cmap Grey"
 testit "-cmap close"
 
+expect "cmap" "grey"
 doit
 fi
 
@@ -722,6 +738,8 @@ testit "-crosshair lock wcs"
 testit "-crosshair lock none"
 testit "-mode none"
 
+expect "crosshair lock" "none"
+expect "mode" "none"
 doit
 fi
 
@@ -1191,6 +1209,7 @@ testit "-grid reset"
 testit "-grid no"
 testit "-grid close"
 
+expect "grid" "no"
 doit
 fi
 
@@ -2034,6 +2053,7 @@ testit "-orient xy"
 testit "-orient close"
 testit "-frame reset"
 
+expect "orient" "none"
 doit
 fi
 
@@ -2842,6 +2862,7 @@ testit "-rotate 15"
 testit "-rotate close"
 testit "-frame reset"
 
+expect "rotate" "0"
 doit
 fi
 
@@ -3036,6 +3057,7 @@ testit "-scale lock limits no"
 testit "-scale zscale"
 testit "-scale close"
 
+expect "scale mode" "zscale"
 doit
 fi
 
@@ -3168,6 +3190,8 @@ testit "-smooth lock no"
 testit "-smooth no"
 testit "-smooth close"
 
+expect "smooth" "no"
+expect "smooth lock" "no"
 doit
 fi
 
@@ -3600,6 +3624,7 @@ testit "-zoom to fit"
 testit "-zoom close"
 testit "-frame reset"
 
+expect "zoom" "1"
 doit
 fi
 

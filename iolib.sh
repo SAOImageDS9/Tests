@@ -139,7 +139,8 @@ __xpawatch() {
 	local n=$(( $(cat $__xpafails 2>/dev/null || echo 0) + 1 ))
 	echo $n > $__xpafails
 	if [ $n -ge $XPA_GIVEUP ]; then
-	    echo "  FAIL ds9 stopped answering: $n XPA calls timed out at ${XPA_TIMEOUT}s (a modal dialog?); giving up" >&2
+	    echo "  FAIL ds9 stopped answering: $n XPA calls in a row timed out at ${XPA_TIMEOUT}s or got no response (a modal dialog, or still waiting on a network request?); giving up" >&2
+	    [ -n "$XPA_STRICT" ] && __xpafail "ds9 stopped answering; the rest of the script was not run"
 	    kill -TERM $$ 2>/dev/null
 	fi
     else
@@ -173,9 +174,19 @@ __xpa() {
 	[ $rc = 0 ] && __xpafail "${tool##*/} $*: succeeded, but was expected to fail"
     elif [ $rc != 0 ]; then
 	local why
-	why=$(tr '\n\r' '  ' < $W/.xpaerr | sed 's/XPA\$ERROR *//; s/ *(DS9:[^)]*)//g' | cut -c1-160)
+	why=$(tr '\n\r' '  ' < $W/.xpaerr | sed 's/XPA\$ERROR:* *//; s/ *(DS9:[^)]*)//g; s/^: *//; s/ *$//' | cut -c1-160)
 	[ $rc = 124 ] && why="timed out after ${XPA_TIMEOUT}s"
 	__xpafail "${tool##*/} $*: rc $rc${why:+: $why}"
+	case $why in
+	    *"no 'xpa"*" access points match"*)
+		# ds9 is gone: say so once, instead of failing every call left
+		echo "  FAIL ds9 is no longer running (it exited, crashed, or was killed); giving up" >&2
+		__xpafail "ds9 is no longer running; the rest of the script was not run"
+		kill -TERM $$ 2>/dev/null ;;
+	    *"no response from server"*)
+		# registered but not answering: as good as a timeout
+		rc=124 ;;
+	esac
     fi
     __xpawatch $rc
 }
@@ -196,12 +207,15 @@ nds9() { local n; n=$(xpaaccess -n $T 2>/dev/null); echo ${n:-0}; }
 # and RUN_PROBES from the PROBE lines: one line per frame that holds an
 # image, in frame order, without the "PROBE <frame>" prefix
 iolog_parse() {
-    RUN_NONEMPTY=0; RUN_SIZES=; RUN_PROBES=
+    RUN_NONEMPTY=0; RUN_SIZES=; RUN_PROBES=; RUN_CROP=
     if [ -f $IOLOG ]; then
 	RUN_NONEMPTY=$(awk '$1=="FRAME" && $3>0 && $4>0' $IOLOG | wc -l | tr -d ' ')
 	RUN_SIZES=$(awk '$1=="FRAME" && $3>0 && $4>0 {printf "%s%s %s", (n++?",":""), $3, $4}' $IOLOG)
 	RUN_PROBES=$(awk '$1=="FRAME" && $3>0 && $4>0 {ne[$2]=1}
 	    $1=="PROBE" && ne[$2] {sub(/^PROBE [^ ]* /, ""); print}' $IOLOG)
+	# the first image frame's crop: "x y w h [zmin zmax]"
+	RUN_CROP=$(awk '$1=="FRAME" && $3>0 && $4>0 {ne[$2]=1}
+	    $1=="CROP" && ne[$2] {sub(/^CROP [^ ]* /, ""); print; exit}' $IOLOG)
     fi
 }
 
@@ -310,6 +324,48 @@ ds9_run() { __ds9_oneshot "$@"; }
 run_ds9() { if ds9_run "$@"; then ok "$*"; else bad "$*: $MSG"; fi; }
 # load_ds9 <ds9 args>: ds9_cmdline (an image must load), and ok/bad on it
 load_ds9() { if ds9_cmdline "$@"; then ok "$* ($RUN_SIZES)"; else bad "$*: $MSG"; fi; }
+# file_is <file> <magic> <label>: ok if <file> was written and starts
+# with <magic> (%PDF, %!PS, ...); bad, saying which, if not
+file_is() {
+    if [ ! -s "$1" ]; then
+	bad "$3: $1 not written"
+    elif [ "$(head -c ${#2} "$1")" != "$2" ]; then
+	bad "$3: $1 does not start with $2: $(head -c 20 "$1" | tr -c '[:print:]' '.')"
+    else
+	ok "$3: $1"
+    fi
+}
+
+# load_same <key> <ds9 args>: load_ds9, and its pixels must equal those
+# of every other load under the same key (different spellings of one load)
+load_same() {
+    local key=$1
+    shift
+    if ! ds9_cmdline "$@"; then
+	bad "$*: $MSG"
+    elif ! probe_match "$key" "$(echo "$RUN_PROBES" | head -1)"; then
+	bad "$*: not the same as the other '$key' loads: $MSG"
+    else
+	ok "$* ($RUN_SIZES) = $key"
+    fi
+}
+# load_crop <want> <ds9 args>: load_ds9, and the crop must be <want>,
+# "x y w h [zmin zmax]" in image pixels
+# load_crop <want> <args>: the first image frame's crop must be <want>,
+# "xcen ycen width height zmin zmax" in image pixels; "?" matches anything
+load_crop() {
+    local want=$1
+    shift
+    if ! ds9_cmdline "$@"; then
+	bad "$*: $MSG"
+    elif ! awk -v g="$RUN_CROP" -v w="$want" 'BEGIN{
+	    n=split(g,G," "); m=split(w,W," "); if (n!=m) exit 1
+	    for (i=1;i<=n;i++) if (W[i]!="?" && W[i]!=G[i]) exit 1 }'; then
+	bad "$*: crop '$RUN_CROP', want '$want'"
+    else
+	ok "$* (crop $RUN_CROP)"
+    fi
+}
 
 __ds9_oneshot() {
     rm -f $IOLOG
@@ -409,7 +465,19 @@ StopDS9() {
 	[ "$(nds9)" = 0 ] && break
 	sleep .25
     done
-    kill -0 $DS9PID 2>/dev/null && kill $DS9PID 2>/dev/null
+    # DS9PID is timeout(1)'s; where that is a script, killing it alone
+    # leaves ds9 running -- take its children too
+    # (a ds9 busy in a long command does not act on TERM: KILL after 3s)
+    if kill -0 $DS9PID 2>/dev/null; then
+	local kids
+	kids=$(pgrep -P $DS9PID)
+	kill $kids $DS9PID 2>/dev/null
+	for i in $(seq 1 12); do
+	    kill -0 $kids $DS9PID 2>/dev/null || break
+	    sleep .25
+	done
+	kill -9 $kids $DS9PID 2>/dev/null
+    fi
     wait $DS9PID 2>/dev/null
     DS9PID=
     rm -rf ~/$T.auto ~/$T.auto.dir
@@ -454,6 +522,10 @@ xpa_load() {
 iocleanup() {
     local rc=$?
     trap - EXIT
+    # no give-up from here on: StopDS9's own `exit' request may time out
+    # too, and a second TERM would cut the cleanup short of the kill
+    trap '' TERM INT
+    XPA_GIVEUP=999999
     # a script that ends without finish (the older ones end with `echo
     # DONE') still reports, and still fails on any failure
     if [ -z "$FINISHED" ]; then

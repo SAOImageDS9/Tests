@@ -36,7 +36,9 @@ mkdir pdf_out_img
 snap_pdf() {
    printf "%d " $num_out
    zero_pad=`printf "%03d" $num_out`
+   rm -f pdf_out_img/${zero_pad}.pdf
    xpaset -p ${title} saveimage pdf pdf_out_img/${zero_pad}.pdf
+   file_is pdf_out_img/${zero_pad}.pdf %PDF "$tt" > /dev/null
    num_out=$((num_out+1))
 }
 

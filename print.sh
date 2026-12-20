@@ -11,6 +11,7 @@ doit() {
     xpaset -p DS9Test psprint level $3
     xpaset -p DS9Test psprint filename ps/ds9-$4-$2-$3.ps
     xpaset -p DS9Test psprint
+    file_is ps/ds9-$4-$2-$3.ps %!PS "$1"
 }
 
 rm -rf ps

@@ -20,12 +20,43 @@ proc Error {message} {
     exit 3
 }
 
+# the reply proc CommGet hands its answer to, as SAMP's does
+proc IOGetReply {id msg {fn {}}} {
+    set ::ioget $msg
+}
+
 proc IOReport {} {
     global ds9
     set f [open $::env(IOLOG) a]
     foreach fr $ds9(frames) {
 	puts $f "FRAME $fr [$fr get fits size]"
 	puts $f "PROBE $fr [IOProbe $fr]"
+	# the crop, which `fits size' does not show: center and size in
+	# image pixels, and the slice range of a cube
+	if {![catch {$fr get crop center image fk5 degrees image degrees} cc]} {
+	    if {[catch {$fr get crop 3d image} zz]} {set zz {}}
+	    puts $f "CROP $fr $cc $zz"
+	}
+    }
+    # IOEXPECT: a file of "<xpaget command>\t<wanted answer>" lines; each
+    # is asked through CommGet, the same code xpaget reaches
+    if {[info exists ::env(IOEXPECT)] && [file exists $::env(IOEXPECT)]} {
+	set ch [open $::env(IOEXPECT)]
+	foreach line [split [read -nonewline $ch] \n] {
+	    lassign [split $line \t] cmd want
+	    set ::ioget {}
+	    if {[catch {CommGet IOGetReply {} $cmd {}} err]} {
+		set got "error: $err"
+	    } else {
+		set got [string trim $::ioget]
+	    }
+	    if {$got eq $want} {
+		puts $f "EXPECT ok $cmd = $got"
+	    } else {
+		puts $f "EXPECT bad $cmd = '$got', want '$want'"
+	    }
+	}
+	close $ch
     }
     close $f
 }

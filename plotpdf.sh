@@ -38,7 +38,9 @@ mkdir pdf_out
 close() {
    printf ""
    zero_pad=`printf "%03d" $num_out`
+   rm -f pdf_out/${zero_pad}.pdf
    xpaset -p ${title} plot export pdf pdf_out/${zero_pad}.pdf
+   file_is pdf_out/${zero_pad}.pdf %PDF "plot ${zero_pad}" > /dev/null
    num_out=$((num_out+1))
    xpaset -p ${title} plot close
 }

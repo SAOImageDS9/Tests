@@ -1,5 +1,8 @@
 . "$(dirname "$0")/iolib.sh"
 XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
+# some sections query network services (sia, footprint, 2mass, dss*);
+# ds9's own http timeout is 20s a request (below), and some make several
+XPA_TIMEOUT=90
 echo "XPA Tests"
 
 echo "Starting DS9..."
@@ -7,6 +10,17 @@ StartDS9 -tcl
 echo 'set ::ihttp(timeout) 20000' | xpaset DS9Test tcl
 
 
+
+# Spot checks for the sections that had no baseline (IO_CHECKS_PLAN
+# chapter 2, Tier 1): what a load left in the frame, and that a save or
+# export wrote its file. A file is removed once checked, so the next
+# save to the same name has to write it again -- unless the section
+# reads it back later (`keep').
+loaded () { xpaget DS9Test fits size >> ${tt}.out; }
+wrote () {
+    if [ -s "$1" ]; then echo "$1: written"; else echo "$1: NOT WRITTEN"; fi >> ${tt}.out
+    [ "$2" = keep ] || rm -f "$1"
+}
 
 testit () {
     if [ -f xpa/${1}.xpa ]
@@ -232,32 +246,41 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test array array/float_big.arr[dim=256,bitpix=-32,endian=big]
+loaded
 cat array/float_big.arr | xpaset DS9Test array -[dim=256,bitpix=-32,endian=big]
+loaded
 xpaget DS9Test array little > /dev/null
 xpaset -p DS9Test array mask array/float_big.arr[dim=256,bitpix=-32,endian=big]
+loaded
 xpaset -p DS9Test frame delete
 
 # backward compatibility
 xpaset -p DS9Test frame new rgb
 cat rgb/rgb.arr | xpaset DS9Test array rgb -[dim=1600,bitpix=-32,endian=little]
+loaded
 xpaset -p DS9Test frame delete
 cat rgb/rgb.arr | xpaset DS9Test array new rgb -[dim=1600,bitpix=-32,endian=little]
+loaded
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test rgb close
 
 # backward compatibility
 xpaset -p DS9Test frame new hls
 cat hls/hls.arr | xpaset DS9Test array hls -[xdim=1389,ydim=1387,bitpix=-64,endian=little]
+loaded
 xpaset -p DS9Test frame delete
 cat hls/hls.arr | xpaset DS9Test array new hls -[xdim=1389,ydim=1387,bitpix=-64,endian=little]
+loaded
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test hls close
 
 # backward compatibility
 xpaset -p DS9Test frame new hsv
 cat hsv/hsv.arr | xpaset DS9Test array hsv -[xdim=1389,ydim=1387,bitpix=-64,endian=little]
+loaded
 xpaset -p DS9Test frame delete
 cat hsv/hsv.arr | xpaset DS9Test array new hsv -[xdim=1389,ydim=1387,bitpix=-64,endian=little]
+loaded
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test hsv close
 
@@ -272,23 +295,30 @@ echo -n "$tt..."
 # no stdin form and no xpaget: the reader needs the file itself
 xpaset -p DS9Test frame new
 xpaset -p DS9Test asdf asdf/fixtures/none/float.asdf
+loaded
 xpaset -p DS9Test asdf mask asdf/fixtures/none/float.asdf
+loaded
 xpaset -p DS9Test mask clear
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test asdf new asdf/fixtures/none/float.asdf
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test rgb channel red
 xpaset -p DS9Test asdf asdf/fixtures/none/float.asdf
+loaded
 xpaset -p DS9Test rgb channel green
 xpaset -p DS9Test asdf asdf/fixtures/none/short.asdf
+loaded
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test frame new hls
 xpaset -p DS9Test asdf asdf/fixtures/none/float.asdf
+loaded
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test frame new hsv
 xpaset -p DS9Test asdf asdf/fixtures/none/float.asdf
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -1090,9 +1120,12 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test envi envi/cube_float_little.hdr envi/cube_float_little.bsq
+loaded
 xpaset -p DS9Test envi envi/cube_float_little.hdr
+loaded
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test envi new envi/cube_float_little.hdr envi/cube_float_little.bsq
+loaded
 xpaset -p DS9Test frame delete
 endtest
 testit $tt
@@ -1103,37 +1136,59 @@ if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
 xpaset -p DS9Test export array foo.arr little
+wrote foo.arr
 xpaset -p DS9Test export foo.arr
+wrote foo.arr
 xpaset -p DS9Test export nrrd foo.nrrd big
+wrote foo.nrrd
 xpaset -p DS9Test export foo.nrrd
+wrote foo.nrrd
 xpaset -p DS9Test export gif foo.gif
+wrote foo.gif
 xpaset -p DS9Test export foo.gif
+wrote foo.gif
 xpaset -p DS9Test export tiff foo.tiff none
+wrote foo.tiff
 xpaset -p DS9Test export foo.tiff
+wrote foo.tiff
 xpaset -p DS9Test export jpeg foo.jpeg 10
+wrote foo.jpeg
 xpaset -p DS9Test export foo.jpeg
+wrote foo.jpeg
 xpaset -p DS9Test export png foo.png
+wrote foo.png
 xpaset -p DS9Test export foo.png
+wrote foo.png
 
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test rgbcube rgb/rgbcube.fits
+loaded
 xpaset -p DS9Test export rgbarray foo.arr little
+wrote foo.arr
 xpaset -p DS9Test export foo.arr
+wrote foo.arr
 xpaset -p DS9Test export foo.png
+wrote foo.png
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test rgb close
 
 xpaset -p DS9Test frame new hls
 xpaset -p DS9Test hlscube hls/hlscube.fits
+loaded
 xpaset -p DS9Test export hlsarray foo.arr little
+wrote foo.arr
 xpaset -p DS9Test export foo.arr
+wrote foo.arr
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test hls close
 
 xpaset -p DS9Test frame new hsv
 xpaset -p DS9Test hsvcube hsv/hsvcube.fits
+loaded
 xpaset -p DS9Test export hsvarray foo.arr little
+wrote foo.arr
 xpaset -p DS9Test export foo.arr
+wrote foo.arr
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test hsv close
 
@@ -1554,8 +1609,11 @@ xpaset -p DS9Test footprint current cxc
 
 xpaget DS9Test footprint >> ${tt}.out
 xpaset -p DS9Test footprint save foo.xml
+wrote foo.xml
 xpaset -p DS9Test footprint export rdb foo.rdb
+wrote foo.rdb
 xpaset -p DS9Test footprint export tsv foo.tsv
+wrote foo.tsv
 
 xpaset -p DS9Test footprint name m51
 xpaset -p DS9Test footprint coordinate 202.48 47.21 fk5
@@ -1683,11 +1741,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test gif photo/rose.gif
+loaded
 cat photo/rose.gif | xpaset DS9Test gif
+loaded
 xpaget DS9Test gif > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test gif new photo/rose.gif
+loaded
 xpaset -p DS9Test gif slice photo/rose.gif
 xpaset -p DS9Test frame delete
 
@@ -1921,6 +1982,7 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test header
 xpaset -p DS9Test header save foo.txt
+wrote foo.txt
 xpaset -p DS9Test header close
 xpaset -p DS9Test header 1
 xpaset -p DS9Test header close 1
@@ -1959,8 +2021,10 @@ tt="height"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
-xpaget DS9Test height >> /dev/null
+xpaget DS9Test height > /dev/null
 xpaset -p DS9Test height 443
+# no read-back: the window settles asynchronously (a get can return the
+# previous size) and the screen caps it, so the answer is not stable
 
 endtest
 testit $tt
@@ -2050,11 +2114,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new hls
 xpaset -p DS9Test hlsimage hls/hlsimage.fits
+loaded
 cat hls/hlsimage.fits | xpaset DS9Test hlsimage
+loaded
 xpaget DS9Test hlsimage > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hlsimage new hls/hlsimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hls close
@@ -2068,11 +2135,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new hls
 xpaset -p DS9Test hlscube hls/hlscube.fits
+loaded
 cat hls/hlscube.fits | xpaset DS9Test hlscube
+loaded
 xpaget DS9Test hlscube > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hlscube new hls/hlscube.fits
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hls close
@@ -2138,11 +2208,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new hsv
 xpaset -p DS9Test hsvimage hsv/hsvimage.fits
+loaded
 cat hsv/hsvimage.fits | xpaset DS9Test hsvimage
+loaded
 xpaget DS9Test hsvimage > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hsvimage new hsv/hsvimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hsv close
@@ -2156,11 +2229,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new hsv
 xpaset -p DS9Test hsvcube hsv/hsvcube.fits
+loaded
 cat hsv/hsvcube.fits | xpaset DS9Test hsvcube
+loaded
 xpaget DS9Test hsvcube > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hsvcube new hsv/hsvcube.fits
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test hsv close
@@ -2309,11 +2385,14 @@ starttest
 echo -n "$tt/jpg..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test jpeg photo/rose.jpeg
+loaded
 cat photo/rose.jpeg | xpaset DS9Test jpeg
+loaded
 xpaget DS9Test jpeg > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test jpeg new photo/rose.jpeg
+loaded
 xpaset -p DS9Test jpeg slice photo/rose.jpeg
 xpaset -p DS9Test frame delete
 
@@ -2448,6 +2527,7 @@ if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
 xpaset -p DS9Test fits new fits/img.fits
+loaded
 xpaset -p DS9Test tile
 xpaset -p DS9Test mode crosshair
 xpaset -p DS9Test match frame wcs
@@ -2478,7 +2558,9 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mecube mecube/float.fits
+loaded
 cat mecube/float.fits | xpaset DS9Test mecube
+loaded
 xpaget DS9Test mecube > /dev/null
 xpaset -p DS9Test frame delete
 
@@ -2532,19 +2614,26 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaic mosaic/mosaicimage.fits
+loaded
 xpaget DS9Test mosaic > /dev/null
 xpaset -p DS9Test frame clear
 xpaset -p DS9Test mosaic wcs mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaic wcs
+loaded
 xpaset -p DS9Test frame clear
 xpaset -p DS9Test mosaic iraf mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaic iraf
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test mosaic new mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test mosaic mask mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -2557,23 +2646,32 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaicimage mosaic/mosaicimage.fits
+loaded
 xpaget DS9Test mosaicimage > /dev/null
 xpaset -p DS9Test frame clear
 xpaset -p DS9Test mosaicimage wcs mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaicimage wcs
+loaded
 xpaset -p DS9Test frame clear
 xpaset -p DS9Test mosaicimage iraf mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaicimage iraf
+loaded
 xpaset -p DS9Test frame clear
 xpaset -p DS9Test mosaicimage wfpc2 mosaic/hst.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/hst.fits | xpaset DS9Test mosaicimage wfpc2
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test mosaicimage new mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test mosaicimage mask mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -2587,13 +2685,17 @@ starttest
 echo -n "$tt...backward compatibility..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaicwcs mosaic/mosaicimage.fits
+loaded
 xpaget DS9Test mosaicwcs > /dev/null
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaicwcs
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test mosaicwcs new mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test mosaicwcs mask mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -2607,12 +2709,16 @@ starttest
 echo -n "$tt...backward compatibility..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaiciraf mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaiciraf
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test mosaiciraf new mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test mosaiciraf mask mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -2626,13 +2732,17 @@ starttest
 echo -n "$tt...backward compatibility..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaicimagewcs mosaic/mosaicimage.fits
+loaded
 xpaget DS9Test mosaicimagewcs > /dev/null
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaicimagewcs
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test mosaicimagewcs new mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test mosaicimagewcs mask mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -2646,12 +2756,16 @@ starttest
 echo -n "$tt...backward compatibility..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaicimageiraf mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/mosaicimage.fits | xpaset DS9Test mosaicimageiraf
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test mosaicimageiraf new mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test mosaicimageiraf mask mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -2665,12 +2779,16 @@ starttest
 echo -n "$tt...backward compatibility..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaicimagewfpc2 mosaic/hst.fits
+loaded
 xpaset -p DS9Test frame clear
 cat mosaic/hst.fits | xpaset DS9Test mosaicimagewfpc2
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test mosaicimagewfpc2 new mosaic/hst.fits
+loaded
 xpaset -p DS9Test mosaicimagewfpc2 mask mosaic/hst.fits
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -2685,15 +2803,21 @@ echo -n "$tt/savempeg..."
 xpaset -p DS9Test width 715
 xpaset -p DS9Test height 450
 xpaset -p DS9Test movie foo.gif
+wrote foo.gif
 xpaset -p DS9Test movie frame foo.gif
+wrote foo.gif
 xpaset -p DS9Test movie slice foo.gif
+wrote foo.gif
 xpaset -p DS9Test movie frame 100 fade foo.gif
+wrote foo.gif
 xpaset -p DS9Test frame new 3d
 xpaset -p DS9Test movie 3d gif 100 foo.gif number 1 az from 0 az to 0 el from 0 el to 0 slice from 1 slice to 1 zoom from 1 zoom to 2 repeat 1
+wrote foo.gif
 xpaset -p DS9Test frame delete
 
 # backward compatibility
 xpaset -p DS9Test savempeg foo.mpg
+wrote foo.mpg
 
 xpaset -p DS9Test 3d close
 xpaset -p DS9Test cube close
@@ -2709,6 +2833,7 @@ starttest
 echo -n "$tt/memf..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test multiframe mecube/float.fits
+loaded
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test frame delete
 xpaset -p DS9Test frame delete
@@ -2975,6 +3100,8 @@ xpaset -p DS9Test notes {Hello World}
 xpaset -p DS9Test notes append {Last Line}
 xpaset -p DS9Test notes insert {First Line}
 xpaset -p DS9Test notes save foo.txt
+cat foo.txt >> ${tt}.out
+wrote foo.txt keep
 xpaset -p DS9Test notes load foo.txt
 sleep 1
 xpaset -p DS9Test notes clear
@@ -2991,13 +3118,17 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test nrrd nrrd/float_big_raw.nrrd
+loaded
 cat nrrd/float_big_raw.nrrd | xpaset DS9Test nrrd
+loaded
 xpaget DS9Test nrrd > /dev/null
 xpaget DS9Test nrrd big > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test nrrd new nrrd/float_big_raw.nrrd
+loaded
 xpaset -p DS9Test nrrd mask nrrd/float_big_raw.nrrd
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -3612,11 +3743,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test png photo/rose.png
+loaded
 cat photo/rose.png | xpaset DS9Test png
+loaded
 xpaget DS9Test png > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test png new photo/rose.png
+loaded
 xpaset -p DS9Test png slice photo/rose.png
 xpaset -p DS9Test frame delete
 
@@ -3732,8 +3866,11 @@ xpaset -p DS9Test prism close
 
 xpaset -p DS9Test prism fits/table.fits
 xpaset -p DS9Test prism export vot foo.vot
+wrote foo.vot keep
 xpaset -p DS9Test prism export rdb foo.rdb
+wrote foo.rdb keep
 xpaset -p DS9Test prism export tsv foo.tsv
+wrote foo.tsv keep
 xpaset -p DS9Test prism import vot foo.vot
 xpaset -p DS9Test prism import rdb foo.rdb
 xpaset -p DS9Test prism import tsv foo.tsv
@@ -3854,7 +3991,9 @@ xpaset -p DS9Test region load regions/ds9.glyph.image.reg
 xpaset -p DS9Test region delete
 
 xpaset -p DS9Test region save foo.reg
+wrote foo.reg
 xpaset -p DS9Test region save select foo.reg
+wrote foo.reg
 xpaset -p DS9Test region delete
 xpaset -p DS9Test region list
 xpaset -p DS9Test region list select
@@ -3937,6 +4076,7 @@ xpaset -p DS9Test region analysis plot3d close
 xpaset -p DS9Test region analysis surface3d
 xpaset -p DS9Test region analysis surface3d close
 xpaset -p DS9Test region savetemplate foo.tpl
+wrote foo.tpl keep
 xpaset -p DS9Test region delete
 xpaset -p DS9Test region template foo.tpl
 xpaset -p DS9Test region delete
@@ -4033,11 +4173,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test rgbarray rgbarray/float_big.rgb[dim=256,bitpix=-32,endian=big]
+loaded
 cat rgbarray/float_big.rgb | xpaset DS9Test rgbarray -[dim=256,bitpix=-32,endian=big]
+loaded
 xpaget DS9Test rgbarray big > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test rgbarray new rgbarray/float_big.rgb[dim=256,bitpix=-32,endian=big]
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test rgb close
@@ -4051,11 +4194,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test rgbimage rgb/rgbimage.fits
+loaded
 cat rgb/rgbimage.fits | xpaset DS9Test rgbimage
+loaded
 xpaget DS9Test rgbimage > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test rgbimage new rgb/rgbimage.fits
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test rgb close
@@ -4069,11 +4215,14 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test rgbcube rgb/rgbcube.fits
+loaded
 cat rgb/rgbcube.fits | xpaset DS9Test rgbcube
+loaded
 xpaget DS9Test rgbcube > /dev/null
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test rgbcube new rgb/rgbcube.fits
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test rgb close
@@ -4102,6 +4251,7 @@ starttest
 echo -n "samp..."
 
 xpaset -p DS9Test fits new fits/table.fits
+loaded
 #xpaset -p DS9Test samp connect
 xpaset -p DS9Test samp broadcast
 xpaset -p DS9Test samp broadcast table
@@ -4121,96 +4271,129 @@ echo "$tt/savefits..."
 
 echo -n " fits..."
 xpaset -p DS9Test save foo.fits
+wrote foo.fits
 xpaset -p DS9Test save fits foo.fits
+wrote foo.fits
 xpaset -p DS9Test save foo.fits image
+wrote foo.fits
 xpaset -p DS9Test save fits foo.fits image
+wrote foo.fits
 xpaset -p DS9Test save foo.fits slice
+wrote foo.fits
 xpaset -p DS9Test save fits foo.fits slice
+wrote foo.fits
 echo "PASSED"
 
 echo -n " pixmask..."
 xpaset -p DS9Test region command {circle 100 100 20}
 xpaset -p DS9Test save pixmask foo.pixmask.fits
+wrote foo.pixmask.fits
 xpaset -p DS9Test region delete all
 echo "PASSED"
 
 xpaset -p DS9Test frame new
 xpaset -p DS9Test fits fits/table.fits
+loaded
 xpaset -p DS9Test save foo.fits
+wrote foo.fits
 xpaset -p DS9Test save fits foo.fits
+wrote foo.fits
 xpaset -p DS9Test save foo.fits image
+wrote foo.fits
 xpaset -p DS9Test save fits foo.fits image
+wrote foo.fits
 xpaset -p DS9Test save foo.fits table
+wrote foo.fits
 xpaset -p DS9Test save fits foo.fits table
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " mecube..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mecube mecube/float.fits
+loaded
 xpaset -p DS9Test save mecube foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " mosaicimage..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaicimage mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test save mosaicimage foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " mosaic..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test mosaicimage mosaic/mosaicimage.fits
+loaded
 xpaset -p DS9Test save mosaic foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " rgbimage..."
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test rgbimage rgb/rgbimage.fits
+loaded
 xpaset -p DS9Test save rgbimage foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " rgbcube..."
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test rgbcube rgb/rgbcube.fits
+loaded
 xpaset -p DS9Test save rgbcube foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " hlsimage..."
 xpaset -p DS9Test frame new hls
 xpaset -p DS9Test hlsimage hls/hlsimage.fits
+loaded
 xpaset -p DS9Test save hlsimage foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " hlscube..."
 xpaset -p DS9Test frame new hls
 xpaset -p DS9Test hlscube hls/hlscube.fits
+loaded
 xpaset -p DS9Test save hlscube foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " hsvimage..."
 xpaset -p DS9Test frame new hsv
 xpaset -p DS9Test hsvimage hsv/hsvimage.fits
+loaded
 xpaset -p DS9Test save hsvimage foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 echo -n " hsvcube..."
 xpaset -p DS9Test frame new hsv
 xpaset -p DS9Test hsvcube hsv/hsvcube.fits
+loaded
 xpaset -p DS9Test save hsvcube foo.fits
+wrote foo.fits
 xpaset -p DS9Test frame delete
 echo "PASSED"
 
 # backward compatibility
 echo -n " savefits..."
 xpaset -p DS9Test savefits foo.fits
+wrote foo.fits
 echo "PASSED"
 
 xpaset -p DS9Test rgb close
@@ -4226,20 +4409,32 @@ if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
 xpaset -p DS9Test saveimage fits foo.fits
+wrote foo.fits
 xpaset -p DS9Test saveimage foo.fits
+wrote foo.fits
 xpaset -p DS9Test saveimage eps foo.eps
+wrote foo.eps
 xpaset -p DS9Test saveimage foo.eps
+wrote foo.eps
 #xpaset -p DS9Test saveimage foo.gif
 xpaset -p DS9Test saveimage tiff foo.tiff none
+wrote foo.tiff
 xpaset -p DS9Test saveimage foo.tiff
+wrote foo.tiff
 xpaset -p DS9Test saveimage jpeg foo.jpeg 100
+wrote foo.jpeg
 xpaset -p DS9Test saveimage foo.jpeg
+wrote foo.jpeg
 xpaset -p DS9Test saveimage png foo.png
+wrote foo.png
 xpaset -p DS9Test saveimage foo.png
+wrote foo.png
 
 # backward compatibility
 xpaset -p DS9Test saveimage tiff none foo.tiff
+wrote foo.tiff
 xpaset -p DS9Test saveimage jpeg 100 foo.jpeg
+wrote foo.jpeg
 #xpaset -p DS9Test saveimage mpeg foo.mpeg
 
 endtest
@@ -4357,8 +4552,11 @@ xpaset -p DS9Test sia registry retrieve
 
 xpaget DS9Test sia >> ${tt}.out
 xpaset -p DS9Test sia save foo.xml
+wrote foo.xml
 xpaset -p DS9Test sia export rdb foo.rdb
+wrote foo.rdb
 xpaset -p DS9Test sia export tsv foo.tsv
+wrote foo.tsv
 
 xpaset -p DS9Test sia name m51
 xpaset -p DS9Test sia coordinate 202.48 47.21 fk5
@@ -4371,6 +4569,7 @@ xpaset -p DS9Test sia size 20 24 arcmin
 xpaset -p DS9Test sia retrieve
 xpaset -p DS9Test sia crosshair
 xpaset -p DS9Test sia save foo.xml
+wrote foo.xml
 xpaset -p DS9Test sia cancel
 #xpaset -p DS9Test sia print
 xpaset -p DS9Test sia close
@@ -4617,6 +4816,7 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test frame new
 xpaset -p DS9Test url http://ds9.si.edu/download/data/img.fits
+loaded
 xpaset -p DS9Test frame delete
 endtest
 testit $tt
@@ -4943,8 +5143,10 @@ tt="width"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
-xpaget DS9Test width >> /dev/null
+xpaget DS9Test width > /dev/null
 xpaset -p DS9Test width 600
+# no read-back: the window settles asynchronously (a get can return the
+# previous size) and the screen caps it, so the answer is not stable
 
 
 endtest
@@ -4961,15 +5163,19 @@ echo -n "$tt..."
 # absolute position, so it needs the file itself
 xpaset -p DS9Test frame new
 xpaset -p DS9Test xisf xisf/codecs/float32_zstd.xisf
+loaded
 xpaset -p DS9Test frame delete
 
 xpaset -p DS9Test xisf new xisf/codecs/float32_zstd.xisf
+loaded
 xpaset -p DS9Test xisf mask xisf/codecs/float32_zstd.xisf
+loaded
 xpaset -p DS9Test frame delete
 
 # an RGB image fills all three channels of an RGB frame in one load
 xpaset -p DS9Test frame new rgb
 xpaset -p DS9Test xisf xisf/storage/rgb_float32_planar.xisf
+loaded
 xpaset -p DS9Test frame delete
 
 endtest
@@ -5011,11 +5217,17 @@ starttest
 echo -n "$tt..."
 xpaset -p DS9Test zoom open
 xpaset -p DS9Test zoom 2
+xpaget DS9Test zoom >> ${tt}.out
 xpaset -p DS9Test zoom 2 4
+xpaget DS9Test zoom >> ${tt}.out
 xpaset -p DS9Test zoom to 4
+xpaget DS9Test zoom >> ${tt}.out
 xpaset -p DS9Test zoom to 2 4
+xpaget DS9Test zoom >> ${tt}.out
 xpaset -p DS9Test zoom in
+xpaget DS9Test zoom >> ${tt}.out
 xpaset -p DS9Test zoom out
+xpaget DS9Test zoom >> ${tt}.out
 xpaset -p DS9Test zoom to fit
 xpaset -p DS9Test zoom close
 xpaget DS9Test zoom > /dev/null
@@ -5031,6 +5243,7 @@ if [ "$1" = "$tt" -o -z "$1" ]; then
 starttest
 echo -n "$tt..."
 xpaset -p DS9Test backup foo.bck
+wrote foo.bck keep
 xpaset -p DS9Test restore foo.bck
 
 endtest

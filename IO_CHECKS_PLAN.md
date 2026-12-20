@@ -521,6 +521,32 @@ script is reported by name and makes it, and all.sh, exit non-zero.
 | sia, 2mass/vo sections | network-dependent: check rc and that something came back; when offline, report SKIPPED, not PASSED or FAILED |
 | group A | ghs & co: `X` through the wrapper; samp: check reply status where samp.tcl gets one |
 
+#### Tier 1 results
+
+| Script | What it checks now | Result |
+|---|---|---|
+| xpa.sh | 112 `fits size` read-backs (`loaded`) and 76 "file written" lines (`wrote`) in the sections that had no baseline; 40 of those sections now have one. The other 18 (sleep, source, tcl, update, version, width, xpa, exit, ...) produce nothing to compare and rely on the XPA call checks. width/height are not read back: the answer lags the set and is capped by the screen | baselines recorded from a clean run; network sections (sia, footprint) included |
+| command.sh | `expect <xpaget command> <answer>`: at the end of the section's run, iohook.tcl asks ds9 through `CommGet`, the same code `xpaget` reaches. 14 read-backs in 10 sections (cmap, scale, zoom, rotate, orient, block, smooth, grid, crosshair, bin) | all pass; a wrong expectation fails with the value ds9 gave |
+| plot | `plots_are <n>` before and after each run of `plot close` (17 runs) | 34/34 |
+| pdf, plotpdf | each PDF written is non-empty and starts `%PDF` | 135 and 36 checks; pdf's one failure is CDS |
+| print | each PostScript file starts `%!PS` | 32/32 |
+| prefs | **path fixed.** ds9 names its prefs after `-title`, so the files go to `~/.DS9Test.prf` and `~/.DS9Test/DS9Test.<ver>.prf`; a marker line in each proves it was read | 48/48 — the first time these files have ever been loaded |
+| crop | `load_crop`: the first frame's crop (centre, size, slices) from `get crop`; `?` matches anything | 6 pass, 3 fail (below) |
+| parse | `load_same`: the spellings of one load give the same pixels (table/[2]/[STDEVT]; four `bin=rawx,rawy` forms; three table crops; two filters; five array specs), crops through `load_crop`; baselines in `io/parse.io` | 26 pass, 1 fail (below) |
+
+**A likely ds9 bug the crop checks found:** `dim@cen` crops `cen-dim/2 .. cen+dim/2`
+(`fitsy/parser.Y`, `rangex`/`rangey`/`rangexy`/`rangez`), which is dim+1 pixels for an
+even dim: `[256@400,256@400]` and `[256@400@400]` give 257×257, `[100@150,...]` gives
+101×101. Odd sizes are right (`25@50` → 25 slices). The tests expect the documented
+size and fail with ds9's value. Not changed in ds9.
+
+`crop.sh`'s `[25@150@150@50]` is not a documented form (`file.html` has no four-value
+`dim@xcen@ycen@zcen`); ds9 crops xy and leaves the cube uncut. The test records that.
+
+Not done from the table above: region counts for regions/regions3d/ciaoregs, the
+lock/align WCS agreement checks, vo/analysis dialog logs, and reporting network tests as
+SKIPPED (failures already say which server, which is what was asked for).
+
 ### Tier 2 — the interactive scripts
 
 Keep the `read` pauses for a person, but give each step a set-then-get
