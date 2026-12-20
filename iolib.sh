@@ -32,10 +32,23 @@ IOLOG=$W/io.log
 HOOK=$IODIR/iohook.tcl
 REPORT=$IODIR/ioreport.tcl
 PROBETCL=$IODIR/ioprobe.tcl
-# IOPROBE_DIR keeps the reference probes across runs (and phases run
-# separately): the first run records, later runs must match it
-PROBEDIR=${IOPROBE_DIR:-$W/probes}
+PROBEDIR=$W/probes
 mkdir -p $PROBEDIR
+# The stored baselines: io/<suite>.io, as xpa.sh keeps xpa/<name>.xpa.
+# <suite> is the io.sh entry that is running (fits, rgbimage, ...): io.sh
+# says so in IOSUITE; run by hand, it is the script that called the
+# driver (full.sh, fulla.sh and partial.sh are drivers, not suites).
+if [ -z "$IOSUITE" ]; then
+    case $(basename "$0") in
+	full.sh)
+	    IOSUITE=$(ps -o command= -p $PPID | grep -oE '[A-Za-z0-9_]+\.sh' | tail -1) ;;
+    esac
+    IOSUITE=${IOSUITE:-$(basename "$0")}
+fi
+IOSUITE=${IOSUITE%.sh}
+IOBASE=$IODIR/io/$IOSUITE.io
+IONEW=$W/new.io
+nobase=0
 DS9OUT=$W/ds9.out
 DS9PID=
 
@@ -76,6 +89,8 @@ phase_end() {
 }
 # the last line of a script, and its exit status (the trap cleans up)
 finish() {
+    [ -n "$IO_SAVE" ] && base_save
+    [ $nobase != 0 ] && echo "note: $nobase loads had no baseline in io/$IOSUITE.io (IO_SAVE=1 records them)"
     echo "PASSED $pass, FAILED $fail"
     if [ $fail != 0 ]; then
 	echo "Failures:$failed_names"
@@ -143,22 +158,51 @@ iolog_parse() {
 
 # ---- content fingerprints (Tier 2) -------------------------------------------
 #
-# probe_match <key> <probe>: the first probe recorded for <key> (a fixture)
-# is its reference; every later one must equal it. Returns 1 with MSG
-# naming the first difference otherwise. Sets PROBE_FIRST=1 when this
-# probe became the reference.
+# probe_match <key> <probe>: <key> names what was loaded (a fixture). If
+# io/<suite>.io has a baseline for it, the probe must equal that.
+# Otherwise the first probe this run records for <key> is its reference
+# and every later one must equal it. Returns 1 with MSG naming the first
+# difference otherwise.
+#
+# IO_SAVE=1 ignores the baselines and, at finish, writes this run's
+# references into io/<suite>.io (replacing those keys, keeping the rest).
 probe_match() {
-    local f=$PROBEDIR/$(echo "$1" | tr '/ ' '__')
-    PROBE_FIRST=
+    local f=$PROBEDIR/$(echo "$1" | tr '/ ' '__') want
     if [ -z "$2" ]; then
 	MSG="no content probe (frame empty?)"; return 1
     fi
+    if [ -z "$IO_SAVE" ] && want=$(base_lookup "$1"); then
+	[ "$want" = "$2" ] && return 0
+	MSG="content differs from baseline io/$IOSUITE.io: $(probe_diff "$want" "$2")"
+	return 1
+    fi
     if [ ! -f "$f" ]; then
-	printf '%s\n' "$2" > "$f"; PROBE_FIRST=1; return 0
+	printf '%s\n' "$2" > "$f"
+	printf '%s\t%s\n' "$1" "$2" >> $IONEW
+	[ -z "$IO_SAVE" ] && nobase=$((nobase+1))
+	return 0
     fi
     [ "$(cat "$f")" = "$2" ] && return 0
     MSG="content differs from the first route's load: $(probe_diff "$(cat "$f")" "$2")"
     return 1
+}
+
+# base_lookup <key>: its baseline probe on stdout; 1 if there is none
+base_lookup() {
+    [ -f "$IOBASE" ] || return 1
+    awk -F'\t' -v k="$1" '$1 == k {print substr($0, length(k) + 2); found = 1; exit}
+	END {exit !found}' "$IOBASE"
+}
+
+# base_save: merge this run's references into io/<suite>.io
+base_save() {
+    [ -s "$IONEW" ] || return 0
+    mkdir -p "$(dirname "$IOBASE")"
+    touch "$IOBASE"
+    awk -F'\t' 'NR == FNR {new[$1] = 1; print; next} !($1 in new)' \
+	$IONEW "$IOBASE" | sort -t "$(printf '\t')" -k1,1 > $W/merged.io
+    mv $W/merged.io "$IOBASE"
+    echo "saved $(wc -l < $IONEW | tr -d ' ') baselines to io/$IOSUITE.io"
 }
 
 # probe_diff <want> <got>: the first differing word and some context

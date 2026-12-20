@@ -16,9 +16,8 @@ reference and every later route must equal it; a mismatch names the
 first differing word. Keys: `full.sh` uses the file name; the array
 family uses the bracket spec less `arch=`, so `short_little`,
 `short_big`, their `.gz`, stdin, XPA and every export round trip must all
-hold the same pixels. `IOPROBE_DIR=<dir>` keeps the references across
-runs (or across phases run one at a time) -- the hook for stored
-baselines.
+hold the same pixels. (`IOPROBE_DIR`, which kept references across
+runs, was replaced by the stored baselines below.)
 
 Verified: all 19 green (cost ~2%: fits 532s -> 543s). A copy of
 `char.fits` with every pixel +1 fails the XPA route against the
@@ -46,9 +45,37 @@ stored baselines. All green **except one real finding**:
   with the wrong random offset (recovered from ds9's output: its seed is
   `(row-1+8718) % 10000`, cfitsio's `(row-1+9031) % 10000`); only the 11
   GZIP-fallback (lossless) rows and a few others agree. Errors are up to
-  ZSCALE (~1.2 here; ~1278 on row 12). A ds9 fix would make duplicate
-  lookups return the first card, as cfitsio does; until then this test
-  stays FAILED on purpose.
+  ZSCALE (~1.2 here; ~1278 on row 12).
+
+  **Fixed** in ds9 commit `9096fbdec` on branch `fitsy-dup-keyword`
+  (from `master`, not yet merged): `findIndex` now returns the first
+  card in header order for a repeated keyword, as cfitsio and fitsy's
+  own `findSeq` do, and `compare` breaks ties by card address so the
+  sorted index keeps header order. With it, ds9 matches funpack/astropy
+  on all 4096 rows, compress2 passes 17/17, and the full io.sh run
+  passes (30 suites, 0 failed, 7197s). **Without it -- on `master` --
+  compress2 fails, correctly.**
+
+Status 2026-12-21: **stored baselines.** Cross-route checks cannot see
+a change that breaks every route alike (a reader bug, a WCS regression).
+So, as `xpa.sh` keeps `xpa/<name>.xpa`, each suite keeps
+`io/<suite>.io`: one line per key, `key<TAB>probe`.
+
+- `io.sh` (or any suite run alone) checks every probed load against the
+  baseline for its key; a mismatch fails with "content differs from
+  baseline io/<suite>.io: word N: want ... got ...". A key with no
+  baseline falls back to the cross-route check, and the suite ends with
+  a `note:` counting them.
+- `IO_SAVE=1 io.sh` (or `IO_SAVE=1 bash fits.sh`) ignores the baselines
+  and writes this run's references into `io/<suite>.io`, replacing those
+  keys and keeping the rest. The cross-route checks still apply, so a
+  save run only records content every route agreed on. Review the
+  `git diff io/` before committing a re-save.
+- `<suite>` is the io.sh entry: io.sh passes `IOSUITE`; run by hand,
+  `iolib.sh` takes it from the script that called the driver (`ps` of
+  the parent, for `full.sh`), else `$0`; `compress2.sh` sets its own.
+- tiff/asdf/xisf/partialtile keep their own per-fixture `.sav` truth and
+  write no `io/` file.
 
 Where things live now:
 
@@ -60,7 +87,8 @@ Where things live now:
 | `full.sh` | the six-route driver; `fulla.sh` (`WHO=`) and `partial.sh` (`save=-`) wrap it |
 | `arraylib.sh` | checked helpers for the five array scripts (their case lists unchanged) |
 | `mosaicdrv.sh` | driver for `mosaic.sh`/`mosaicimage.sh`, which are now case lists |
-| `io.sh` | runner |
+| `io.sh` | runner; `IO_SAVE=1` records baselines |
+| `io/<suite>.io` | stored content baselines (`key<TAB>probe`) |
 
 Per script: `fits/cube/mecube/nrrd/rgb..hls{image,cube}/rice/hcompress/
 gzip/plio` via full.sh; `array/cubearray/{rgb,hsv,hls}array`, `photo`

@@ -6,6 +6,10 @@
 # so a caller (all.sh, CI, a person skimming) can tell. Before this, io.sh
 # was a bare list of commands whose status nobody read.
 #
+# Content baselines live in io/<suite>.io (see iolib.sh probe_match):
+#   IO_SAVE=1 io.sh     record them from this run
+#   io.sh               check every load against them
+#
 # Runs from anywhere: it cd's to Tests/, and puts Tests/ first on PATH so
 # the suites find full.sh and friends.
 
@@ -52,7 +56,7 @@ nrun=0
 start=$(date +%s)
 for s in $suites; do
     t=$(date +%s)
-    bash $s "$@"
+    IOSUITE=${s%.sh} bash $s "$@"
     rc=$?
     nrun=$((nrun+1))
     secs=$(( $(date +%s) - t ))
