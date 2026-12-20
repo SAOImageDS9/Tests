@@ -1,25 +1,5 @@
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	# Not "timeout 2m": this suite holds one ds9 for its whole run,
-	# which is far longer than two minutes. The bound killed ds9
-	# mid-run (measured: 132 s after launch), and every check past
-	# that point then compared two empty readbacks and reported
-	# PASSED -- so a killed ds9 looked like a clean run. 30m still
-	# guards against a wedged ds9 but never fires in a normal one.
-	timeout 30m ds9 -title DS9Test -prefs auto recovery no &
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-}
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 
 # Test for displaying HEALPix tables in other all-sky projections
 # (Hammer-Aitoff, Mollweide, ...) with the filename-bracket options
@@ -110,7 +90,11 @@ fail=0
 load () {
     xpaset -p DS9Test frame delete all
     xpaset -p DS9Test frame new
-    xpaset -p DS9Test fits "$1" 2> /dev/null
+    if [ -n "$LOAD_SHOULD_FAIL" ]; then	# a negative test: the load must fail
+	XPA_EXPECT_FAIL=1 xpaset -p DS9Test fits "$1" 2> /dev/null
+    else
+	xpaset -p DS9Test fits "$1" 2> /dev/null
+    fi
     xpaget DS9Test fits size | tr -d '\n'
 }
 
@@ -155,7 +139,7 @@ check "proj=hpx" "`load "${wmap}[proj=hpx]"`" "1280 1280"
 check "layout/quad ignored" \
     "`load "${wmap}[system=galactic,layout=north,quad=2,proj=ait]"`" "1418 710"
 check "proj= case-insensitive" "`load "${wmap}[PROJ=Mol]"`" "1418 710"
-check "unknown proj= fails" "`load "${wmap}[proj=xyz]"`" "0 0"
+check "unknown proj= fails" "`LOAD_SHOULD_FAIL=1 load "${wmap}[proj=xyz]"`" "0 0"
 
 load "${wmap}[proj=car,lon0=-60.5]" > /dev/null
 xpaset -p DS9Test save fits ${tmp}/lon0.fits
@@ -252,9 +236,12 @@ xpaset -p DS9Test zoom to 1
 # everything -- and with that \r in the failure message, the two
 # strings then printed as though they were identical. Strip both.
 # fr CMD -> "OK" or "ERR: msg"
+# fr, frv, catv: the answer is the file; the tcl call reports an error the
+# Tcl caught itself, so its status is not checked (XPA_STRICT=)
 fr () {
+    rm -f ${tmp}/fr.txt
     printf 'set ch [open %s/fr.txt w]\nif {[catch {$current(frame) %s} rr]} {puts $ch "ERR:$rr"} else {puts $ch OK}\nclose $ch\n' \
-	"${tmp}" "$1" | xpaset DS9Test tcl
+	"${tmp}" "$1" | XPA_STRICT= xpaset DS9Test tcl 2>/dev/null
     cat ${tmp}/fr.txt | tr -d '\r\n'
 }
 # crval2 FITSFILE -> "CRVAL1 CRVAL2" as written
@@ -435,8 +422,9 @@ xpaset -p DS9Test lock frame none
 # 90 deg from a TAN centre) are parked and come back later
 # frv CMD -> the frame command's result
 frv () {
+    rm -f ${tmp}/fr.txt
     printf 'set ch [open %s/fr.txt w]\nif {[catch {$current(frame) %s} rr]} {puts $ch "ERR:$rr"} else {puts $ch $rr}\nclose $ch\n' \
-	"${tmp}" "$1" | xpaset DS9Test tcl
+	"${tmp}" "$1" | XPA_STRICT= xpaset DS9Test tcl 2>/dev/null
     cat ${tmp}/fr.txt | tr -d '\r\n'
 }
 regs () {
@@ -513,8 +501,9 @@ xpaset -p DS9Test regions delete all
 # leaves exactly one marker per row.
 # catfr CMD -> result of a Tcl command on the first catalog
 catv () {
+    rm -f ${tmp}/fr.txt
     printf 'set ch [open %s/fr.txt w]\nglobal icat\nset cc [lindex $icat(cats) 0]\nupvar #0 $cc var\nif {[catch {%s} rr]} {puts $ch "ERR:$rr"} else {puts $ch $rr}\nclose $ch\n' \
-	"${tmp}" "$1" | xpaset DS9Test tcl
+	"${tmp}" "$1" | XPA_STRICT= xpaset DS9Test tcl 2>/dev/null
     cat ${tmp}/fr.txt | tr -d '\r\n'
 }
 catlist () {
@@ -617,8 +606,8 @@ xpaset -p DS9Test contour no
 xpaset -p DS9Test scale linear
 xpaset -p DS9Test zoom to 1
 
-check "conic lat0=0 fails" "`load "${wmap}[proj=coe,lat0=0]"`" "0 0"
-check "lat0=95 fails" "`load "${wmap}[proj=tan,lat0=95]"`" "0 0"
+check "conic lat0=0 fails" "`LOAD_SHOULD_FAIL=1 load "${wmap}[proj=coe,lat0=0]"`" "0 0"
+check "lat0=95 fails" "`LOAD_SHOULD_FAIL=1 load "${wmap}[proj=tan,lat0=95]"`" "0 0"
 
 load "${partial}[proj=ait]" > /dev/null
 xpaset -p DS9Test save fits ${tmp}/partial_AIT.fits
@@ -768,7 +757,7 @@ LIST
 xpaset -p DS9Test threads $nthreads
 
 xpaset -p DS9Test frame delete all
-xpaset -p DS9Test quit
+StopDS9
 
 if [ -x "${HPXPY}" ] && "${HPXPY}" -c 'import numpy, astropy, healpy, reproject' 2>/dev/null; then
     echo " compare with reproject_from_healpix"
@@ -792,6 +781,7 @@ fi
 
 rm -rf ${tmp}
 
+__xpa_tally   # failed xpaset/xpaget calls are failures too (iolib.sh)
 if [ $fail = "0" ]; then
     echo "PASSED"
 else

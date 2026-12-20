@@ -28,6 +28,8 @@ fi
 pass=0; fail=0
 ok()   { echo "PASSED $1"; pass=$((pass+1)); }
 bad()  { echo "FAILED $1"; echo "       got: $2"; fail=$((fail+1)); }
+. "$(dirname "$0")/xpastrict.sh"   # X/G: every xpaset/xpaget must succeed
+X=xs; G=xg
 eq()   { [[ "$2" == "$3" ]] && ok "$1" || bad "$1" "[$2] expected [$3]"; }
 ne()   { [[ "$2" != "$3" ]] && ok "$1" || bad "$1" "both [$2]"; }
 has()  { [[ "$2" == *"$3"* ]] && ok "$1" || bad "$1" "[$2] lacks [$3]"; }
@@ -43,7 +45,7 @@ snap() { $X -p $D saveimage png $O/$1.png; sha $O/$1.png; }
 levlines() { grep '^level=' $1 | sort | uniq -c | sed 's/  */ /g' | tr '\n' ';'; }
 
 launch() {
-    $X -p $D exit 2>/dev/null
+    xpaset -p $D exit 2>/dev/null   # nothing to stop is fine
     for i in $(seq 1 300); do xpaaccess $D 2>/dev/null | grep -q yes || break; sleep 0.1; done
     (nohup ds9 -title $D -prefs auto recovery no "$@" > $O/ds9.log 2>&1 &)
     for i in $(seq 1 600); do xpaaccess $D 2>/dev/null | grep -q yes && break; sleep 0.1; done
@@ -77,9 +79,9 @@ t '$::current(frame) contour style 2 clear'
 eq "style <idx> clear" "$(tval '$::current(frame) get contour style')" "{0 red 3 -1 0 0}"
 t '$::current(frame) contour style clear'
 eq "style clear restores base render" "$(snap cleared)" "$base"
-r=$(echo '$::current(frame) contour style 0 notacolor 1 -1 0 0' | $X $D tcl 2>&1)
+r=$(echo '$::current(frame) contour style 0 notacolor 1 -1 0 0' | XPA_EXPECT_FAIL=1 $X $D tcl 2>&1)
 has "invalid color rejected" "$r" "invalid color notacolor"
-r=$(echo '$::current(frame) contour style -1 red 1 -1 0 0' | $X $D tcl 2>&1)
+r=$(echo '$::current(frame) contour style -1 red 1 -1 0 0' | XPA_EXPECT_FAIL=1 $X $D tcl 2>&1)
 has "negative index rejected" "$r" "invalid contour style"
 $X -p $D contour no
 $X -p $D contour load $O/styled.ctr
@@ -99,7 +101,7 @@ lv=$($G $D contour levels)
 eq "xpaget contour levels is bare values" "$(echo "$lv" | grep -c '=') $(echo "$lv" | wc -l | tr -d ' ')" "0 5"
 $X -p $D contour style 2 '{color=cyan width=2}'
 has "xpaset keyword form" "$($G $D contour style | tr '\n' ';')" "2 color=cyan width=2;"
-r=$($X -p $D contour style 9 red 2>&1)
+r=$(XPA_EXPECT_FAIL=1 $X -p $D contour style 9 red 2>&1)
 has "out of range level rejected" "$r" "Invalid contour level"
 eq "table matches frame" "$(tval 'lindex [ContourTableRead] 1')" \
     "{color=red width=3} {dash=yes dashlist=4 2} {color=cyan width=2} {color=yellow width=4 dash=yes dashlist=2 2} {}"
@@ -156,7 +158,7 @@ eq "unstyled backup has no style lines" "$(grep -c 'contour style' $O/u.bck)" "0
 echo "== invalid update keeps the previous style"
 $X -p $D contour style clear
 $X -p $D contour style 0 red 3
-r=$($X -p $D contour style 0 notacolor 2>&1)
+r=$(XPA_EXPECT_FAIL=1 $X -p $D contour style 0 notacolor 2>&1)
 has "invalid style rejected" "$r" "Invalid contour level style"
 eq "frame keeps the previous style" "$(tval '$::current(frame) get contour style')" "{0 red 3 -1 0 0}"
 eq "table keeps the previous style" "$(tval 'lindex [ContourTableRead] 1 0')" "color=red width=3"
@@ -255,7 +257,8 @@ eq "contours-off RGB restore keeps styles" "$(tval '$::current(frame) get contou
 $X -p $D contour yes
 eq "style used when contours turn on" "$(tval '$::current(frame) get contour style')" "{0 red 3 -1 0 0}"
 
-$X -p $D exit
+xpaset -p $D exit
+xpa_tally
 rm -rf $O
 echo
 echo "$pass passed, $fail failed"

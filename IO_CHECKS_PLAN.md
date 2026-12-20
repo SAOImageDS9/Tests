@@ -547,6 +547,39 @@ Not done from the table above: region counts for regions/regions3d/ciaoregs, the
 lock/align WCS agreement checks, vo/analysis dialog logs, and reporting network tests as
 SKIPPED (failures already say which server, which is what was asked for).
 
+#### Group A: strict XPA
+
+The scripts that already checked values now also check every XPA call.
+
+- **hpxproj, pixmask, moc, composites** (one long-lived DS9Test): `iolib.sh`
+  with `XPA_STRICT=1` and its `StartDS9`/`StopDS9`; `__xpa_tally` before
+  their own PASSED/FAILED line. moc's `-mask` smoke run goes through
+  `ds9_run`, so a load error says why.
+- **ghs, contourstyle, auxcontour, decompress** (their own `ok`/`bad`/`launch`,
+  ds9 restarted per case): the new `xpastrict.sh` gives `X=xs`, `G=xg`, which
+  have a time limit and record failures in a file (calls in `$(...)` count),
+  and `xpa_tally` turns them into `bad` lines before the summary.
+- **Negative tests** (bad input ds9 must reject) run with `XPA_EXPECT_FAIL=1`
+  in front: recorded only if the call *succeeds*. Checked by turning one into
+  a valid call: it fails with "succeeded, but was expected to fail".
+- Helpers that run Tcl under `catch` and return the answer through a file
+  (auxcontour `f`/`tc`, hpxproj `fr`/`frv`/`catv`) are not status-checked:
+  ds9's `tcl` entry point reports an error the Tcl caught itself. They now
+  delete the answer file first, so a stale one cannot pass.
+- decompress's `catalog import` with no WCS image is left unchecked (rows
+  load, then "Bad Coordinate mapping"); the script already ignored it.
+- Bug in the conversion, fixed: composites.sh used `W` for a region string,
+  which overwrote iolib's work directory. Renamed to `WEDGE`.
+
+Results: pixmask, moc, composites, ghs (86), contourstyle (66), auxcontour
+(119), decompress (54) pass. **hpxproj fails one call, and it is ds9's:**
+`pan to 200 -30 wcs galactic` returns "WCS alignment: no linear fit ...;
+using a local approximation". That message is set at `msg,level warning`
+(tksao/frame/base.C, commit 88ab191ed), but `XPACatchError`
+(ds9/library/xpa.tcl) turns any `ds9(msg)` into an XPA error regardless of
+level, so the pan works and xpaset still fails. SAMP looks at the level;
+XPA does not.
+
 ### Tier 2 — the interactive scripts
 
 Keep the `read` pauses for a person, but give each step a set-then-get

@@ -36,7 +36,7 @@ if command -v cygpath > /dev/null 2>&1; then
 fi
 
 launch() {
-    $X -p $D exit 2>/dev/null
+    xpaset -p $D exit 2>/dev/null   # nothing to stop is fine
     for i in $(seq 1 300); do xpaaccess $D 2>/dev/null | grep -q yes || break; sleep 0.1; done
     (nohup ds9 -title $D -prefs auto recovery no "$@" > $O/ds9.log 2>&1 &)
     for i in $(seq 1 600); do xpaaccess $D 2>/dev/null | grep -q yes && break; sleep 0.1; done
@@ -45,17 +45,23 @@ launch() {
 pass=0; fail=0
 ok()  { echo "PASSED $1"; pass=$((pass+1)); }
 bad() { echo "FAILED $1"; echo "       got: $2"; fail=$((fail+1)); }
+. "$(dirname "$0")/xpastrict.sh"   # X/G: every xpaset/xpaget must succeed
+X=xs; G=xg
 eq()  { [[ "$2" == "$3" ]] && ok "$1" || bad "$1" "[$2] expected [$3]"; }
 ne()  { [[ "$2" != "$3" ]] && ok "$1" || bad "$1" "both [$2]"; }
 has() { [[ "$2" == *"$3"* ]] && ok "$1" || bad "$1" "[$2] lacks [$3]"; }
 # frame command -> its result, or ERR:message
+# f's answer is the file, ERR:... included; the tcl call itself reports any
+# caught error, so its status says nothing and is not checked
 f() {
-  printf 'set ch [open %s/f.txt w]\nif {[catch {$current(frame) %s} rr]} {puts -nonewline $ch "ERR:$rr"} else {puts -nonewline $ch $rr}\nclose $ch\n' "$O" "$1" | $X $D tcl 2>/dev/null
+  rm -f $O/f.txt
+  printf 'set ch [open %s/f.txt w]\nif {[catch {$current(frame) %s} rr]} {puts -nonewline $ch "ERR:$rr"} else {puts -nonewline $ch $rr}\nclose $ch\n' "$O" "$1" | xpaset $D tcl 2>/dev/null
   cat $O/f.txt
 }
-# any tcl -> its result
+# any tcl -> its result (status not checked, as for f)
 tc() {
-  printf 'set ch [open %s/f.txt w]\nif {[catch {%s} rr]} {puts -nonewline $ch "ERR:$rr"} else {puts -nonewline $ch $rr}\nclose $ch\n' "$O" "$1" | $X $D tcl 2>/dev/null
+  rm -f $O/f.txt
+  printf 'set ch [open %s/f.txt w]\nif {[catch {%s} rr]} {puts -nonewline $ch "ERR:$rr"} else {puts -nonewline $ch $rr}\nclose $ch\n' "$O" "$1" | xpaset $D tcl 2>/dev/null
   cat $O/f.txt
 }
 lastid() { tc 'lindex [lindex [$current(frame) get contour aux] end] 0'; }
@@ -421,10 +427,10 @@ eq "rename" "`$G $D contour aux`" "1 renamed 5
 2 {my set} 5"
 $X -p $D contour aux save 2 $O/xpa2.ctr wcs fk5
 eq "save one set" "`grep -c '^level' $O/xpa2.ctr` `grep -c '^fk5' $O/xpa2.ctr`" "5 1"
-has "error: unknown set" "`$X -p $D contour aux style 9 0 red 2>&1`" "no loaded contour set 9"
-has "error: bad row" "`$X -p $D contour aux style 1 7 red 2>&1`" "Invalid contour level: 7"
-has "error: bad color" "`$X -p $D contour aux style 1 0 notacolor 2>&1`" "invalid color notacolor"
-has "error: get unknown set" "`$G $D contour aux style 9 2>&1`" "no loaded contour set 9"
+has "error: unknown set" "`XPA_EXPECT_FAIL=1 $X -p $D contour aux style 9 0 red 2>&1`" "no loaded contour set 9"
+has "error: bad row" "`XPA_EXPECT_FAIL=1 $X -p $D contour aux style 1 7 red 2>&1`" "Invalid contour level: 7"
+has "error: bad color" "`XPA_EXPECT_FAIL=1 $X -p $D contour aux style 1 0 notacolor 2>&1`" "invalid color notacolor"
+has "error: get unknown set" "`XPA_EXPECT_FAIL=1 $G $D contour aux style 9 2>&1`" "no loaded contour set 9"
 eq "errors changed nothing" "`$G $D contour aux style 1 | sed -n 1p`" "0 -1 color=blue width=1 dash=no dashlist=8 3"
 $X -p $D contour aux delete 1
 eq "delete" "`$G $D contour aux`" "2 {my set} 5"
@@ -444,8 +450,9 @@ launch -geometry 900x900 $T/fits/img.fits -contour load $CTR \
    -contour aux style 1 all 'color=green width=3' -contour aux name 1 'cmd line'
 for i in $(seq 1 600); do [[ -n "`$G $D contour aux 2>/dev/null`" ]] && break; sleep 0.1; done
 eq "command line: set styled and named" "`$G $D contour aux` / `$G $D contour aux style 1 | sed -n 1p`" "1 {cmd line} 5 / 0 -1 color=green width=3 dash=no dashlist=8 3"
-$X -p $D exit
+xpaset -p $D exit
 
+xpa_tally
 rm -rf $O
 echo
 echo "$pass passed, $fail failed"
