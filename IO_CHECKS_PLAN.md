@@ -403,7 +403,7 @@ First run, 2026-12-20, everything but io.sh: **42 suites, 6 failed,
 | command `vla`: `Unable to load fits /tmp/ds9....fits` | the VLA FIRST server returned something that is not FITS | environment |
 | xpa `cd`: `/Users/joye/Tests` vs this checkout | baseline records its author's path | known |
 | xpa `prefs`: `auto recovery` yes vs no; `threads` 8 vs 24 | the script starts ds9 with `-prefs auto recovery no` (the baseline predates that); threads is the CPU count | known |
-| xpa `multicolor`: `multicolor system wcsa`...`wcsz` read back as themselves, baseline says `image` | behaviour changed since the baseline (2026-07-31); fits/img.fits has no alternate WCS, so the old answer fell back to `image` | **to decide**: re-baseline, or a regression |
+| xpa `multicolor`: `multicolor system wcsa`...`wcsz` read back as themselves, baseline says `image` | behaviour changed since the baseline (2026-07-31); fits/img.fits has no alternate WCS, so the old answer fell back to `image` | new behaviour is right: re-baselined |
 | backup `mecube stdin`, `mecube original stdin`: restored depth 1, want 3 | **ds9 bug.** From a file, `-backup` copies the original MEF (4 HDUs) and restores it in mecube mode. From stdin it writes the data as one 3-D primary image `(3,256,256)` but the restore script still loads it with `file,mode {ext cube}`, which sees one plane | ds9 bug |
 | command `version` | `-version` leaves before the end of the command line, as `-quit` does | test bug, fixed |
 
