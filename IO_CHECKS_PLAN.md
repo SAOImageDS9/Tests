@@ -358,3 +358,152 @@ reported FAILED with its name, in each phase, and `io.sh` exits non-zero.
 - Should the KillIt/array family be collapsed into one data-driven
   driver while touching them? (Recommended: their five copies differ
   only in the command name and data directory.)
+
+---
+
+# Chapter 2: the rest of `all.sh`
+
+Status 2026-12-21: **survey and plan; nothing changed yet.**
+
+`io.sh` now fails when it should. The other ~45 scripts in `all.sh` are a
+mix: a dozen recent ones check real results, and the older majority are
+in the state `io.sh` was in -- they send commands and print `PASSED`
+whatever happened. `all.sh` itself reads no exit status at all.
+
+## Inventory
+
+Counts are from the scripts as they stand (`xpaset`/`xpaget` lines,
+whether any failure makes the script exit non-zero).
+
+### A. Already check results (small gaps only)
+
+| Script | What it checks | Gap |
+|---|---|---|
+| hips (+ `hips/lib.sh`) | values, bounded XPA, give-up, runner with exit status | none worth doing |
+| hpxproj, pixmask, moc, composites | `check` on xpaget values; `exit 1` on failure | 137 / 9 / 11 / 15 bare `xpaset`s unchecked |
+| mosaicwcs, mask | `check` with `timeout`-bounded `xs`/`xg`, own instance title | **mask.sh prints FAILED but exits 0** |
+| ghs, contourstyle, auxcontour, decompress | `eq`/`has`/`num` checks, image hashes, exit status | 90 / 47 / 94 / 45 bare `$X` calls (`X=xpaset`) unchecked |
+| color, regioncatalog | values, exit status | -- |
+| samp | per-message timeouts, give-up, exit 1 | messages' replies not checked beyond timeout |
+
+### B. Compare output to a baseline, but never fail
+
+| Script | What it compares | Gaps |
+|---|---|---|
+| **xpa.sh** (5059 lines) | `testit` diffs `<section>.out` against `xpa/<section>.xpa` | **2505 `xpaset` and 753 `xpaget` calls, none checked**; 58 of its 126 sections have no baseline, and `testit` prints PASSED when there is none (about, array, asdf, envi, export, gif/jpeg/png, mosaic*, nrrd, rgb*/hsv*/hls*, save, saveimage, xisf, zoom, ...); a FAILED diff still exits 0 |
+| regions, regions3d, ciaoregs | load a region file, save it, diff | xpaset unchecked; FAILED exits 0 |
+| plotpdf, pdf | `xpa/` diffs (31 / 2 sections) | 287 / 201 bare XPA calls; PDFs written are never looked at; exits 0 |
+| cat | one `diff` (glyph symbols) | the other catalog runs are smoke only |
+
+### C. Smoke only: `PASSED` regardless
+
+| Script | Style | Notes |
+|---|---|---|
+| **command.sh** (3619 lines) | one `ds9 ... -exit` per section, `timeout 60s` | `doit` prints PASSED unconditionally: a bad option opens the modal Error dialog, sits 60s, and passes. The biggest blind spot after xpa.sh |
+| sia, matrix, align, lock | one-shot `ds9 ... -exit` | no rc read; lock/align have no timeout |
+| parse, crop | `ds9 ... &` + `KillIt` (the style io.sh had) | a failed load still registers and quits cleanly: always passes |
+| plot, print | long-lived instance, bare xpaset | print writes `ps/*.ps` and nobody looks |
+| vo, analysis | `autodialog.tcl` answers dialogs, logs to `DS9_TEST_LOG` | the log is not checked against what should have happened |
+| backup | `-backup` then `-restore`, one-shot | rc not read; restored state never compared |
+| prefs | `timeout` + rc, prints PASSED/FAILED | exits 0; and **the prefs file is never read**: it is copied to `${HOME}.ds9.prf` (= `/tmp/ds9_prefs/home.ds9.prf`), but ds9 looks in `$HOME/.ds9/*.prf` (`prefs.tcl`, `GetAppDataHome`). Every old-version prefs file "passes" because none is loaded |
+
+### D. Interactive (`yes | script.sh` in all.sh)
+
+scale, posang, wcs, wcs2, layoutnone, layoutone, layoutmulti,
+layoutnomulti: built for a person to look at each step (`read` between
+steps). Under `yes` they are smoke tests with no checks at all.
+
+### Common to almost all of B, C, D
+
+- `StartDS9` copies reuse whatever DS9Test is already running, and carry
+  on if ds9 never registers: every later xpaset then fails, silently.
+- No `timeout` on XPA calls: a ds9 behind a modal dialog stalls the run.
+- Nothing reaches `all.sh`'s caller.
+
+## Plan
+
+The aim, per the brief: every tool call's success is checked, and each
+script spot-checks a few results along the way. Not a rewrite. Reuse
+what io.sh built (`iolib.sh`, `iohook.tcl`, `ioprobe.tcl`) wherever it
+fits.
+
+### Tier 0 — mechanical, catches the most for the least
+
+1. **`xpacheck.sh`: checked `xpaset`/`xpaget` without touching the
+   calls.** Sourced at the top of an old script, it defines shell
+   functions named `xpaset` and `xpaget` that run the real binaries
+   (`command xpaset ...`) under `timeout`, and on a non-zero rc append
+   the command and its `XPA$ERROR` text to a failure file (a file, not a
+   variable, so calls inside pipelines and `$(...)` still count). After
+   `XPA_GIVEUP` consecutive timeouts it stops the script. An `EXIT` trap
+   prints `N XPA calls failed:` with the list and forces a non-zero
+   exit. A deliberate error test brackets its call with `xpa_expect_fail`.
+   One added line per script covers xpa.sh's 3258 calls, plot, pdf,
+   plotpdf, print, regions*, vo, analysis, and the bare calls in group A
+   (for ghs & co, point `X` at the wrapper).
+2. **Exit status everywhere.** Each script ends non-zero if anything
+   failed: mask.sh; `testit` in xpa.sh, regions*, ciaoregs, pdf,
+   plotpdf; cat, prefs.
+3. **A safe `StartDS9`.** Replace the copies with iolib's: refuse a
+   stray DS9Test, fail if ds9 never registers, stop it by PID.
+4. **One-shot runs go through `ds9_cmdline`** (iolib + `iohook.tcl`): a
+   failed command-line option fails in seconds with ds9's own message
+   instead of passing after a timeout. Applies to command.sh (`doit`),
+   sia, matrix, align, lock, backup, cat; parse and crop drop `KillIt`
+   the way io.sh's photo/array scripts did.
+5. **`all.sh` becomes a runner** like io.sh: each script's rc and time,
+   a summary, non-zero exit if any failed.
+
+Done when: a clean run is green, and a deliberately broken call
+(a misspelt XPA command, a bad command-line option) in each converted
+script is reported by name and makes it, and all.sh, exit non-zero.
+
+### Tier 1 — spot checks, script by script
+
+| Script | Spot checks |
+|---|---|
+| xpa.sh | record baselines for the 58 sections without one (its own `xpa/<section>.xpa` scheme; generate, review, commit). For load sections the `.out` gets `fits size`; for save/saveimage/export/gif/jpeg/png: file exists, non-empty, reloads at the same size |
+| command.sh | per section, the hook reports what ds9 ended up with: frames non-empty; for a handful of sections the value set on the command line read back from inside ds9 (e.g. `-scale log` → `scale` is log, `-zoom 2` → zoom 2, `-cmap` → the colormap) |
+| plot | after each plot command, `xpaget plot` lists the expected number of plots; `plot close` brings it back to none; one dataset read back and compared with its file |
+| pdf, plotpdf, print | each output file exists, is non-empty and starts with `%PDF` / `%!PS`; for print, the requested level and palette appear in the PostScript header |
+| regions, regions3d, ciaoregs | (already diff) plus: the load left a non-zero region count |
+| parse, crop | the frame is non-empty with the expected size: `[100:300,100:300]` crops to 201×201, `[2]`/`[EXTNAME]` load that HDU (probe against a direct load) |
+| backup | the probe of every frame before `-backup` equals the probe after `-restore` (ioprobe) |
+| prefs | fix the path (`$HOME/.ds9/`), confirm by reading back one preference each file sets |
+| lock, align, matrix | after `-lock frame wcs` / `-match frame wcs`, the frames' pan agrees in WCS; `lock frame` reads back `wcs` |
+| vo, analysis | the `DS9_TEST_LOG` dialog log has the expected entries in order; analysis tasks that write output wrote it |
+| sia, 2mass/vo sections | network-dependent: check rc and that something came back; when offline, report SKIPPED, not PASSED or FAILED |
+| group A | ghs & co: `X` through the wrapper; samp: check reply status where samp.tcl gets one |
+
+### Tier 2 — the interactive scripts
+
+Keep the `read` pauses for a person, but give each step a set-then-get
+check so they mean something under `yes` too: scale.sh reads back
+`scale` and that contours exist; posang the region count and angle;
+wcs/wcs2 that the frame is non-empty and `align` reads back yes;
+layout* read back each colorbar setting (`numerics`, `fontsize`,
+`width`, ...). That turns ~30 unchecked steps into checks without
+losing the visual review.
+
+### Suggested order
+
+1. `xpacheck.sh` + exit statuses + `all.sh` runner (Tier 0, 1-3, 5):
+   gives the whole suite a fail signal; expect it to surface failures
+   nobody has seen.
+2. command.sh via `ds9_cmdline` (the largest blind spot), then the
+   other one-shot scripts.
+3. xpa.sh's missing baselines.
+4. Tier 1 spot checks, worst first: prefs (known broken), backup,
+   parse/crop, plot/print/pdf.
+5. The interactive scripts.
+
+### Open questions
+
+- Network tests (2mass, sia, vo, dss*, nvss, vla): SKIPPED when offline,
+  or FAILED? (Suggest SKIPPED, with a count in the summary.)
+- Should `xpacheck.sh` share code with iolib.sh (it is the bounded-XPA
+  half of it), or stay standalone so old scripts need nothing else?
+  (Suggest: iolib.sh sources it.)
+- xpa.sh runs every section in one ds9; a failure in one section can
+  leave state for the next. `starttest` already resets frames; is that
+  enough, or should failing sections restart ds9?
