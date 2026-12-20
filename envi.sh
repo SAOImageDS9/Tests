@@ -1,119 +1,98 @@
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test -prefs auto recovery no &
+#!/bin/bash
+# envi.sh [slow] [command|export|xpa]
+#
+# ENVI (.hdr + .bsq) by every route, each load given two ways: the header
+# alone (ds9 finds the data file) and header plus data file. Each case
+# passes or fails (iolib.sh).
 
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
+. "$(dirname "$0")/iolib.sh"
 
-	    i=`expr $i + 1`
-	done
-    fi
-    sleep 1
-}
-
-# which/where/what
 where=envi
-
 ext=bsq
-
 what=envi
-
 save=export
 
-# slow down?
 slow=0
 if [ "$1" = "slow" ]; then
     slow=1
     shift
 fi
+sl=
+[ $slow = "1" ] && sl="-sleep 1"
 
 echo
 echo "*** ENVI ***"
 
+need_files "$where/*.$ext" || finish
+
 # Command Line
 if [ "$1" = "command" -o  -z "$1" ]; then
-echo "Testing Command Line File"
-
+phase_begin "Command Line File"
 for f in $where/*.$ext
 do
-    echo " ${f#$where/} 1"
-    opt="-$what ${f%.$ext}.hdr -sleep .1"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
+    h=${f%.$ext}.hdr
+    if ds9_cmdline -$what $h -sleep .1 $sl; then
+	ok "${f#$where/} 1"
+    else
+	bad "${f#$where/} 1: $MSG"
     fi
-    ds9 -title DS9Test -prefs auto recovery no $opt -exit
-
-    echo " ${f#$where/} 2"
-    opt="-$what ${f%.$ext}.hdr $f -sleep .1"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
+    if ds9_cmdline -$what $h $f -sleep .1 $sl; then
+	ok "${f#$where/} 2"
+    else
+	bad "${f#$where/} 2: $MSG"
     fi
-    ds9 -title DS9Test -prefs auto recovery no $opt -exit
 done
-echo "PASSED"
+phase_end
 fi
 
-# Save
+# Save: load, export, reload into a second frame (header alone, then
+# header and data): both frames hold an image, of the same size
+saveit() {
+    local label=$1; shift
+    rm -f foo.hdr foo.bsq
+    if ! ds9_cmdline -tile "$@" -$save $what foo.hdr foo.bsq \
+	    -frame new -$what foo.hdr $reload -sleep .1 $sl; then
+	bad "$label: $MSG"
+    elif [ ! -s foo.hdr -o ! -s foo.bsq ]; then
+	bad "$label: -$save $what wrote nothing"
+    elif [ "$RUN_NONEMPTY" != 2 ]; then
+	bad "$label: want 2 frames with an image (original, reloaded), got $RUN_NONEMPTY ($RUN_SIZES)"
+    elif [ "${RUN_SIZES%,*}" != "${RUN_SIZES#*,}" ]; then
+	bad "$label: reloaded size differs: $RUN_SIZES"
+    else
+	ok "$label"
+    fi
+}
 if [ "$1" = "$save" -o -z "$1" ]; then
-echo "Testing Command $save"
-
+phase_begin "Command $save"
 for f in $where/*.$ext
 do
-    echo " ${f#$where/} 1"
-    opt="-tile -$what ${f%.$ext}.hdr $f"
-    opt="$opt -$save $what foo.hdr foo.bsq"
-    opt="$opt -frame new -$what foo.hdr -sleep .1"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
-    fi
-    opt="$opt -frame delete"
-    ds9 -title DS9Test -prefs auto recovery no $opt -exit
-
-    echo " ${f#$where/} 2"
-    opt="-tile -$what ${f%.$ext}.hdr $f"
-    opt="$opt -$save $what foo.hdr foo.bsq"
-    opt="$opt -frame new -$what foo.hdr foo.bsq -sleep .1"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
-    fi
-    opt="$opt -frame delete"
-    ds9 -title DS9Test -prefs auto recovery no $opt -exit
+    reload=
+    saveit "${f#$where/} 1" -$what ${f%.$ext}.hdr $f
+    reload=foo.bsq
+    saveit "${f#$where/} 2" -$what ${f%.$ext}.hdr $f
 done
-
-echo "PASSED"
+phase_end
 fi
 
 # XPA
 if [ "$1" = "xpa" -o  -z "$1" ]; then
-echo "Testing XPA File"
-
+phase_begin "XPA File"
 StartDS9
-
 for f in $where/*.$ext
 do
-    echo " ${f#$where/} 1"
-    xpaset -p DS9Test $what ${f%.$ext}.hdr
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
-
-    echo " ${f#$where/} 2"
-    xpaset -p DS9Test $what ${f%.$ext}.hdr $f
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
+    h=${f%.$ext}.hdr
+    if xpa_load $what $h; then ok "${f#$where/} 1"; else bad "${f#$where/} 1: $MSG"; fi
+    [ $slow = "1" ] && sleep 1
+    xpaset -p $T frame clear
+    if xpa_load $what $h $f; then ok "${f#$where/} 2"; else bad "${f#$where/} 2: $MSG"; fi
+    [ $slow = "1" ] && sleep 1
+    xpaset -p $T frame clear
 done
-
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 rm -f foo.*
 echo "DONE"
+finish

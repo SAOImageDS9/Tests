@@ -1,87 +1,13 @@
-KillIt () {
-    i=1
-    while [ "$i" -le 10 ]; do
-      sleep 1
-      if [ `xpaaccess DS9Test` = yes ]; then
-	  if [ $slow = "1" ]; then
-	      sleep 1
-	  fi
-	  xpaset -p DS9Test quit
-	  break
-      fi
+#!/bin/bash
+# rgbarray.sh [slow] [command|stdin|export|xpa|xpastdin|xpastdout]
+#
+# Raw-array loading by every route; each case is checked (arraylib.sh).
 
-      i=`expr $i + 1`
-    done
-}
-
-DoXPA () {
-    echo "$1"
-    xpaset -p DS9Test rgbarray $2
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
-}
-
-DoXPAStdin () {
-    echo "$1"
-    cat $2 | xpaset DS9Test rgbarray $3
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
-}
-
-DoXPAStdout () {
-    echo "$1"
-    xpaset -p DS9Test tile
-    xpaset -p DS9Test rgbarray $2
-    xpaget DS9Test rgbarray $3 > foo.rgb
-    xpaset -p DS9Test frame new rgb
-    xpaset -p DS9Test rgbarray foo.rgb$4
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame delete
-    xpaset -p DS9Test frame clear
-}
-
-initit () {
-    echo "Testing $1"
-    unset opt
-}
-
-testit () {
-    opt="$opt -export rgbarray foo.rgb $1 -sleep .1"
-    opt="$opt -frame new rgb -rgbarray foo.rgb$2"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
-    fi
-    opt="$opt -frame delete -sleep .1"
-}
-
-doit () {
-    eval ds9 -title DS9Test -prefs auto recovery no -tile -frame delete -rgb -rgbarray $1 "$opt" -exit
-    echo "PASSED"
-}
-
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test -prefs auto recovery no -frame delete -rgb&
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-    sleep 1
-}
+. "$(dirname "$0")/iolib.sh"
+what=rgbarray
+ext=rgb
+who=rgb
+. "$(dirname "$0")/arraylib.sh"
 
 # slow down?
 slow=0
@@ -96,231 +22,179 @@ echo "*** rgbarray.sh ***"
 # Command Line
 
 if [ "$1" = "command" -o  -z "$1" ]; then
-echo "Testing Command File"
+phase_begin "Command File"
 
 echo ".. char"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/char.rgb[dim=256,bitpix=8] &
-KillIt
+CmdLoad -rgbarray rgbarray/char.rgb[dim=256,bitpix=8]
 
 echo ".. char gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/char.rgb.gz[dim=256,bitpix=8] &
-KillIt
+CmdLoad -rgbarray rgbarray/char.rgb.gz[dim=256,bitpix=8]
 
 echo ".. short little"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/short_little.rgb[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/short_little.rgb[dim=256,bitpix=16,arch=little]
 
 echo ".. short little gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/short_little.rgb.gz[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/short_little.rgb.gz[dim=256,bitpix=16,arch=little]
 
 echo ".. short big"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/short_big.rgb[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/short_big.rgb[dim=256,bitpix=16,arch=big]
 
 echo ".. short big gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/short_big.rgb.gz[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/short_big.rgb.gz[dim=256,bitpix=16,arch=big]
 
 echo ".. ushort little"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/ushort_little.rgb[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/ushort_little.rgb[dim=256,bitpix=-16,arch=little]
 
 echo ".. ushort little gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/ushort_little.rgb.gz[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/ushort_little.rgb.gz[dim=256,bitpix=-16,arch=little]
 
 echo ".. ushort big"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/ushort_big.rgb[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/ushort_big.rgb[dim=256,bitpix=-16,arch=big]
 
 echo ".. ushort big gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/ushort_big.rgb.gz[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/ushort_big.rgb.gz[dim=256,bitpix=-16,arch=big]
 
 echo ".. int little"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/int_little.rgb[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/int_little.rgb[dim=256,bitpix=32,arch=little]
 
 echo ".. int little gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/int_little.rgb.gz[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/int_little.rgb.gz[dim=256,bitpix=32,arch=little]
 
 echo ".. int big"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/int_big.rgb[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/int_big.rgb[dim=256,bitpix=32,arch=big]
 
 echo ".. int big gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/int_big.rgb.gz[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/int_big.rgb.gz[dim=256,bitpix=32,arch=big]
 
 echo ".. longlong little"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/longlong_little.rgb[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/longlong_little.rgb[dim=256,bitpix=64,arch=little]
 
 echo ".. longlong little gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/longlong_little.rgb.gz[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/longlong_little.rgb.gz[dim=256,bitpix=64,arch=little]
 
 echo ".. longlong big"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/longlong_big.rgb[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/longlong_big.rgb[dim=256,bitpix=64,arch=big]
 
 echo ".. longlong big gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/longlong_big.rgb.gz[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/longlong_big.rgb.gz[dim=256,bitpix=64,arch=big]
 
 echo ".. float little"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/float_little.rgb[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/float_little.rgb[dim=256,bitpix=-32,arch=little]
 
 echo ".. float little gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/float_little.rgb.gz[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/float_little.rgb.gz[dim=256,bitpix=-32,arch=little]
 
 echo ".. float big"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/float_big.rgb[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/float_big.rgb[dim=256,bitpix=-32,arch=big]
 
 echo ".. float big gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/float_big.rgb.gz[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/float_big.rgb.gz[dim=256,bitpix=-32,arch=big]
 
 echo ".. double little"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/double_little.rgb[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/double_little.rgb[dim=256,bitpix=-64,arch=little]
 
 echo ".. double little gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/double_little.rgb.gz[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -rgbarray rgbarray/double_little.rgb.gz[dim=256,bitpix=-64,arch=little]
 
 echo ".. double big"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/double_big.rgb[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/double_big.rgb[dim=256,bitpix=-64,arch=big]
 
 echo ".. double big gzip"
-ds9 -title DS9Test -prefs auto recovery no -rgbarray rgbarray/double_big.rgb.gz[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -rgbarray rgbarray/double_big.rgb.gz[dim=256,bitpix=-64,arch=big]
 
-echo "PASSED"
+phase_end
 fi
 
 # Stdin
 
 if [ "$1" = "stdin" -o  -z "$1" ]; then
-echo "Testing Command Stdin"
+phase_begin "Command Stdin"
 
 echo ".. char"
-cat rgbarray/char.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=8] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=8] < rgbarray/char.rgb
 
 echo ".. char gzip"
-cat rgbarray/char.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=8] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=8] < rgbarray/char.rgb.gz
 
 echo ".. short little"
-cat rgbarray/short_little.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=16,arch=little] < rgbarray/short_little.rgb
 
 echo ".. short little gzip"
-cat rgbarray/short_little.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=16,arch=little] < rgbarray/short_little.rgb.gz
 
 echo ".. short big"
-cat rgbarray/short_big.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=16,arch=big] < rgbarray/short_big.rgb
 
 echo ".. short big gzip"
-cat rgbarray/short_big.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=16,arch=big] < rgbarray/short_big.rgb.gz
 
 echo ".. ushort little"
-cat rgbarray/ushort_little.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-16,arch=little] < rgbarray/ushort_little.rgb
 
 echo ".. ushort little gzip"
-cat rgbarray/ushort_little.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-16,arch=little] < rgbarray/ushort_little.rgb.gz
 
 echo ".. ushort big"
-cat rgbarray/ushort_big.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-16,arch=big] < rgbarray/ushort_big.rgb
 
 echo ".. ushort big gzip"
-cat rgbarray/ushort_big.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-16,arch=big] < rgbarray/ushort_big.rgb.gz
 
 echo ".. int little"
-cat rgbarray/int_little.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=32,arch=little] < rgbarray/int_little.rgb
 
 echo ".. int little gzip"
-cat rgbarray/int_little.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=32,arch=little] < rgbarray/int_little.rgb.gz
 
 echo ".. int big"
-cat rgbarray/int_big.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=32,arch=big] < rgbarray/int_big.rgb
 
 echo ".. int big gzip"
-cat rgbarray/int_big.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=32,arch=big] < rgbarray/int_big.rgb.gz
 
 echo ".. longlong little"
-cat rgbarray/longlong_little.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=64,arch=little] < rgbarray/longlong_little.rgb
 
 echo ".. longlong little gzip"
-cat rgbarray/longlong_little.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=64,arch=little] < rgbarray/longlong_little.rgb.gz
 
 echo ".. longlong big"
-cat rgbarray/longlong_big.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=64,arch=big] < rgbarray/longlong_big.rgb
 
 echo ".. longlong big gzip"
-cat rgbarray/longlong_big.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=64,arch=big] < rgbarray/longlong_big.rgb.gz
 
 echo ".. float little"
-cat rgbarray/float_little.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-32,arch=little] < rgbarray/float_little.rgb
 
 echo ".. float little gzip"
-cat rgbarray/float_little.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-32,arch=little] < rgbarray/float_little.rgb.gz
 
 echo ".. float big"
-cat rgbarray/float_big.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-32,arch=big] < rgbarray/float_big.rgb
 
 echo ".. float big gzip"
-cat rgbarray/float_big.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-32,arch=big] < rgbarray/float_big.rgb.gz
 
 echo ".. double little"
-cat rgbarray/double_little.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-64,arch=little] < rgbarray/double_little.rgb
 
 echo ".. double little gzip"
-cat rgbarray/double_little.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-64,arch=little] < rgbarray/double_little.rgb.gz
 
 echo ".. double big"
-cat rgbarray/double_big.rgb | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-64,arch=big] < rgbarray/double_big.rgb
 
 echo ".. double big gzip"
-cat rgbarray/double_big.rgb.gz | ds9 -title DS9Test -prefs auto recovery no -rgbarray -[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -rgbarray -[dim=256,bitpix=-64,arch=big] < rgbarray/double_big.rgb.gz
 
-echo "PASSED"
+phase_end
 fi
 
 # export
 
 if [ "$1" = "export" -o -z "$1" ]; then
-echo "Testing Command export"
+phase_begin "Command export"
 
 initit ".. char"
 testit little [dim=256,bitpix=8]
@@ -409,14 +283,14 @@ doit rgbarray/double_big.rgb[dim=256,bitpix=-64,arch=big]
 initit ".. double big big"
 testit big [dim=256,bitpix=-64,arch=big]
 doit rgbarray/double_big.rgb[dim=256,bitpix=-64,arch=big]
-
+phase_end
 fi
 
 # XPA
 if [ "$1" = "xpa" -o  -z "$1" ]; then
-echo "Testing XPA File"
+phase_begin "XPA File"
 
-StartDS9
+StartDS9 $startframe
 
 DoXPA ".. char" rgbarray/char.rgb[dim=256,bitpix=8]
 DoXPA ".. char gzip" rgbarray/char.rgb.gz[dim=256,bitpix=8]
@@ -461,15 +335,15 @@ if [ $slow = "1" ]; then
 fi
 xpaset -p DS9Test frame clear
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 # XPA
 if [ "$1" = "xpastdin" -o  -z "$1" ]; then
-echo "Testing XPA Stdin"
+phase_begin "XPA Stdin"
 
-StartDS9
+StartDS9 $startframe
 
 DoXPAStdin ".. char" rgbarray/char.rgb [dim=256,bitpix=8]
 DoXPAStdin ".. char gzip" rgbarray/char.rgb.gz [dim=256,bitpix=8]
@@ -514,15 +388,15 @@ if [ $slow = "1" ]; then
 fi
 xpaset -p DS9Test frame clear
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 # XPA stdout
 if [ "$1" = "xpastdout" -o  -z "$1" ]; then
-echo "Testing XPA Stdout"
+phase_begin "XPA Stdout"
 
-StartDS9
+StartDS9 $startframe
 
 DoXPAStdout ".. char" rgbarray/char.rgb[dim=256,bitpix=8] little [dim=256,bitpix=8]
 DoXPAStdout ".. short little little" rgbarray/short_little.rgb[dim=256,bitpix=16,arch=little] little [dim=256,bitpix=16,arch=little]
@@ -550,9 +424,10 @@ DoXPAStdout ".. double little big" rgbarray/double_little.rgb[dim=256,bitpix=-64
 DoXPAStdout ".. double big little" rgbarray/double_big.rgb[dim=256,bitpix=-64,arch=big] little [dim=256,bitpix=-64,arch=little]
 DoXPAStdout ".. double big big" rgbarray/double_big.rgb[dim=256,bitpix=-64,arch=big] big [dim=256,bitpix=-64,arch=big]
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 rm -f foo.*
 echo "DONE"
+finish

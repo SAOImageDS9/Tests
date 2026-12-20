@@ -1,0 +1,297 @@
+# Shared by the io.sh scripts (full.sh so far; see IO_CHECKS_PLAN.md).
+# Source it from bash; it must stay bash 3.2 compatible (macOS /bin/sh).
+#
+#   . "$(dirname "$0")/iolib.sh"
+#
+# It cd's to Tests/ (every fixture path is relative to it), makes a work
+# directory W, and defines:
+#
+#   ok/bad/check, phase_begin/phase_end, finish   the tally; finish exits
+#                                                 non-zero if anything failed
+#   need_files <glob>                             fail if the glob is empty
+#   ds9_cmdline <ds9 args>                        one-shot `ds9 ... -exit'
+#   StartDS9 / StopDS9                            the long-lived XPA instance
+#   xpa_load [-stdin <file>] <xpaset args>        load over XPA and check it
+#
+# Why this exists: before it, these scripts ran ds9 and printed PASSED
+# whatever happened. A failed command-line load opens a modal Error
+# dialog and sits there until timeout(1) kills it (rc 124, nobody
+# looked); a failed XPA load returns 1 (nobody looked). Both are now
+# failures, and the command-line one is caught in ~2s instead of costing
+# the whole timeout -- see iohook.tcl.
+
+IODIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+cd "$IODIR" || exit 2
+
+T=DS9Test
+W=$(mktemp -d "${TMPDIR:-/tmp}/ds9io.XXXXXX")
+IOLOG=$W/io.log
+HOOK=$IODIR/iohook.tcl
+REPORT=$IODIR/ioreport.tcl
+DS9OUT=$W/ds9.out
+DS9PID=
+
+# timeout(1) bounds every ds9 run and XPA call. Where there is none, run
+# bare -- and say so, since a modal dialog then stalls the run.
+if command -v timeout > /dev/null 2>&1; then
+    TMOUT=timeout
+else
+    TMOUT=
+    echo "iolib.sh: no timeout command; a ds9 blocked on a dialog will stall this run" >&2
+fi
+# one-shot command-line runs; generous, because a failed load no longer
+# waits for it (iohook.tcl), only a load that blocks some other way does
+DS9_TIMEOUT=${DS9_TIMEOUT:-60}
+XPA_TIMEOUT=${XPA_TIMEOUT:-30}
+XPA_GIVEUP=${XPA_GIVEUP:-3}
+
+# ---- tally ---------------------------------------------------------------
+
+pass=0; fail=0; failed_names=
+phase_pass=0; phase_fail=0
+ok()  { pass=$((pass+1)); phase_pass=$((phase_pass+1)); echo "  ok   $*"; }
+bad() {
+    fail=$((fail+1)); phase_fail=$((phase_fail+1)); echo "  FAIL $*"
+    failed_names="$failed_names
+    $*"
+}
+# check <label> <got> <want>
+check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: got '$2', want '$3'"; fi; }
+
+phase_begin() { phase_pass=0; phase_fail=0; echo "Testing $*"; }
+phase_end() {
+    if [ $phase_fail = 0 ]; then
+	echo "PASSED ($phase_pass)"
+    else
+	echo "FAILED ($phase_fail of $((phase_pass+phase_fail)))"
+    fi
+}
+# the last line of a script, and its exit status (the trap cleans up)
+finish() {
+    echo "PASSED $pass, FAILED $fail"
+    if [ $fail != 0 ]; then
+	echo "Failures:$failed_names"
+	exit 1
+    fi
+    exit 0
+}
+
+# need_files <glob>: a glob that matches nothing is passed through
+# literally by the shell, and the loop then "tests" one file called
+# '*.fits' -- fail instead
+need_files() {
+    local first
+    for first in $1; do break; done
+    if [ ! -e "$first" ]; then
+	bad "no files match $1 (run from the right place? data missing?)"
+	return 1
+    fi
+}
+
+# ---- XPA, bounded ----------------------------------------------------------
+#
+# A ds9 behind a modal dialog stays registered but stops answering XPA
+# commands, so an unbounded xpaset can wait for ever. After XPA_GIVEUP
+# consecutive timeouts the script gives up instead of grinding through
+# every remaining file at XPA_TIMEOUT each. The count is in a file
+# because these often run in $(...), where a variable would not survive.
+
+__xpaset=$(command -v xpaset)
+__xpaget=$(command -v xpaget)
+__xpafails=$W/.xpafails
+__xpawatch() {
+    if [ "$1" -eq 124 ]; then
+	local n=$(( $(cat $__xpafails 2>/dev/null || echo 0) + 1 ))
+	echo $n > $__xpafails
+	if [ $n -ge $XPA_GIVEUP ]; then
+	    echo "  FAIL ds9 stopped answering: $n XPA calls timed out at ${XPA_TIMEOUT}s (a modal dialog?); giving up" >&2
+	    kill -TERM $$ 2>/dev/null
+	fi
+    else
+	echo 0 > $__xpafails
+    fi
+    return $1
+}
+xpaset() { $TMOUT ${TMOUT:+$XPA_TIMEOUT} "$__xpaset" "$@"; __xpawatch $?; }
+xpaget() { $TMOUT ${TMOUT:+$XPA_TIMEOUT} "$__xpaget" "$@"; __xpawatch $?; }
+# how many ds9s answer to $T. (xpaaccess -n exits non-zero when it finds
+# one, so `|| echo 0' would print a second number.)
+nds9() { local n; n=$(xpaaccess -n $T 2>/dev/null); echo ${n:-0}; }
+
+# ---- one-shot command-line runs ------------------------------------------
+
+# iolog_parse: RUN_NONEMPTY and RUN_SIZES from the FRAME lines in $IOLOG
+iolog_parse() {
+    RUN_NONEMPTY=0; RUN_SIZES=
+    if [ -f $IOLOG ]; then
+	RUN_NONEMPTY=$(awk '$1=="FRAME" && $3>0 && $4>0' $IOLOG | wc -l | tr -d ' ')
+	RUN_SIZES=$(awk '$1=="FRAME" && $3>0 && $4>0 {printf "%s%s %s", (n++?",":""), $3, $4}' $IOLOG)
+    fi
+}
+
+# xpa_frames: the same report from the running XPA instance -- every
+# frame and its size -- into RUN_NONEMPTY / RUN_SIZES. For a load that
+# makes several frames (multiframe), where `fits size' sees only one.
+xpa_frames() {
+    rm -f $IOLOG
+    echo "set f [open $IOLOG w]; foreach fr \$ds9(frames) {puts \$f \"FRAME \$fr [\$fr get fits size]\"}; close \$f" \
+	| xpaset $T tcl > /dev/null 2>&1
+    iolog_parse
+}
+#
+# ds9_cmdline <ds9 args>: run `ds9 -title DS9Test ... -exit' with the
+# hook, and read back what it loaded. Returns 0 when ds9 exited cleanly
+# and at least one frame holds an image; otherwise MSG says why. Sets
+#   RUN_RC        ds9's exit status (3: a load failed, 124: timed out)
+#   RUN_NONEMPTY  how many frames hold an image
+#   RUN_SIZES     their sizes, "w h,w h,..."
+# stdin passes through, so `cat f | ds9_cmdline -fits -' works.
+ds9_cmdline() {
+    rm -f $IOLOG
+    IOLOG=$IOLOG $TMOUT ${TMOUT:+${DS9_TIMEOUT}s} \
+	ds9 -title $T -prefs auto recovery no -source $HOOK \
+	    "$@" -source $REPORT -exit > $DS9OUT 2>&1
+    RUN_RC=$?
+    iolog_parse
+    case $RUN_RC in
+	0)  if [ "$RUN_NONEMPTY" -ge 1 ]; then
+		MSG=; return 0
+	    fi
+	    MSG="ds9 exited cleanly but no frame holds an image"
+	    [ -f $IOLOG ] || MSG="ds9 exited cleanly but never reached the end of its command line" ;;
+	3)  MSG=$(sed -n 's/^ERROR //p' $IOLOG | head -1) ;;
+	124) MSG="timed out after ${DS9_TIMEOUT}s (blocked on a dialog the hook does not catch?)"
+	    [ -s $DS9OUT ] && MSG="$MSG; ds9 said: $(head -c 200 $DS9OUT | tr '\n' ' ')" ;;
+	*)  MSG="ds9 exited $RUN_RC (crashed?)"
+	    [ -s $DS9OUT ] && MSG="$MSG; ds9 said: $(head -c 200 $DS9OUT | tr '\n' ' ')" ;;
+    esac
+    rm -rf ~/$T.auto ~/$T.auto.dir
+    return 1
+}
+
+# cmdline_check <label> <baseline> <ds9 args>: ds9_cmdline, for a suite
+# whose fixtures include ones ds9 must refuse (tiff, asdf, xisf). Their
+# XPA baselines (<file>.sav) already record which: a refusal's starts
+# `size 0 0'. Such a fixture passes when ds9 refuses it cleanly (exit 3,
+# its reason logged); any other must load. Hanging or crashing fails
+# either way. With no baseline file the fixture must load.
+cmdline_check() {
+    local label=$1 sav=$2; shift 2
+    if [ -f "$sav" ] && [ "$(head -1 "$sav" | tr -s ' \t' ' ')" = "size 0 0" ]; then
+	ds9_cmdline "$@"
+	case $RUN_RC in
+	    3) ok "$label (refused, as expected: $MSG)" ;;
+	    0) if [ "$RUN_NONEMPTY" -ge 1 ]; then
+		   bad "$label: loaded ($RUN_SIZES), but its baseline says ds9 refuses it"
+	       else
+		   ok "$label (refused, as expected: empty frame)"
+	       fi ;;
+	    *) bad "$label: $MSG" ;;
+	esac
+    elif ds9_cmdline "$@"; then
+	ok "$label"
+    else
+	bad "$label: $MSG"
+    fi
+}
+
+# ---- the long-lived XPA instance -------------------------------------------
+
+StartDS9() {
+    if [ "$(nds9)" -ge 1 ]; then
+	bad "a $T is already registered before this script started it (a stray from an earlier run?): $(pgrep -fl "title $T" | tr '\n' ' ')"
+	finish
+    fi
+    rm -rf ~/$T.auto ~/$T.auto.dir
+    # 30m: guards against a wedged ds9 outliving the script
+    $TMOUT ${TMOUT:+30m} ds9 -title $T -prefs auto recovery no "$@" > $DS9OUT 2>&1 &
+    DS9PID=$!
+    local i
+    for i in $(seq 1 60); do
+	[ "$(nds9)" -ge 1 ] && break
+	sleep .5
+    done
+    if [ "$(nds9)" -lt 1 ]; then
+	bad "ds9 did not register with XPA within 30s (is xpans on PATH?)"
+	finish
+    fi
+    echo 0 > $__xpafails
+    # Registered is not ready: ds9.tcl starts XPA *before* it processes
+    # its command line, and any `update' in there (realizing the window
+    # for `-frame delete -rgb', say) lets an XPA request in early -- the
+    # first load then went into the plain frame not yet replaced ("Unable
+    # to load RGB image into a non-rgb frame"). The old scripts' `sleep 1'
+    # hid this most of the time. ds9(init) drops to 0 once startup is done.
+    rm -f $W/ready
+    for i in $(seq 1 60); do
+	echo "if {!\$ds9(init)} {close [open $W/ready w]}" | xpaset $T tcl > /dev/null 2>&1
+	[ -f $W/ready ] && break
+	sleep .5
+    done
+    if [ ! -f $W/ready ]; then
+	bad "ds9 registered but did not finish starting up within 30s (a dialog?)"
+	finish
+    fi
+}
+
+StopDS9() {
+    [ -z "$DS9PID" ] && return
+    xpaset -p $T exit > /dev/null 2>&1
+    local i
+    for i in $(seq 1 40); do
+	[ "$(nds9)" = 0 ] && break
+	sleep .25
+    done
+    kill -0 $DS9PID 2>/dev/null && kill $DS9PID 2>/dev/null
+    wait $DS9PID 2>/dev/null
+    DS9PID=
+    rm -rf ~/$T.auto ~/$T.auto.dir
+}
+
+# fits size of the current frame, "0 0" when it is empty
+cursize() { xpaget $T fits size 2>/dev/null | tr -d '\r'; }
+
+# xpa_load [-stdin <file>] <xpaset args>: load into the current frame,
+# which must be empty (a clear that silently failed would otherwise let
+# the previous image pass for this one). Returns 0 when xpaset succeeded
+# and the frame then holds an image; otherwise MSG says why. Sets
+# LOADED_SIZE.
+xpa_load() {
+    local in= out rc before
+    if [ "$1" = "-stdin" ]; then in=$2; shift 2; fi
+    before=$(cursize)
+    if [ "$before" != "0 0" ]; then
+	MSG="frame not empty before the load ('$before'): did the previous clear fail?"
+	return 1
+    fi
+    if [ -n "$in" ]; then
+	out=$(xpaset $T "$@" < "$in" 2>&1)
+    else
+	out=$(xpaset -p $T "$@" 2>&1)
+    fi
+    rc=$?
+    LOADED_SIZE=$(cursize)
+    if [ $rc != 0 ]; then
+	MSG="xpaset $* failed (rc $rc): $(echo $out | sed 's/ (DS9:.*//')"
+	return 1
+    fi
+    if [ -z "$LOADED_SIZE" -o "$LOADED_SIZE" = "0 0" ]; then
+	MSG="xpaset $* succeeded but the frame is empty"
+	return 1
+    fi
+    MSG=
+}
+
+# ---- cleanup ---------------------------------------------------------------
+
+iocleanup() {
+    local rc=$?
+    trap - EXIT
+    StopDS9
+    rm -rf "$W" foo.*
+    rm -rf ~/$T.auto ~/$T.auto.dir
+    exit $rc
+}
+trap iocleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM

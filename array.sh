@@ -1,87 +1,13 @@
-KillIt () {
-    i=1
-    while [ "$i" -le 10 ]; do
-      sleep 1
-      if [ `xpaaccess DS9Test` = yes ]; then
-	  if [ $slow = "1" ]; then
-	      sleep 1
-	  fi
-	  xpaset -p DS9Test quit
-	  break
-      fi
+#!/bin/bash
+# array.sh [slow] [command|stdin|export|xpa|xpastdin|xpastdout]
+#
+# Raw-array loading by every route; each case is checked (arraylib.sh).
 
-      i=`expr $i + 1`
-    done
-}
-
-DoXPA () {
-    echo "$1"
-    xpaset -p DS9Test array $2
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
-}
-
-DoXPAStdin () {
-    echo "$1"
-    cat $2 | xpaset DS9Test array $3
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
-}
-
-DoXPAStdout () {
-    echo "$1"
-    xpaset -p DS9Test tile
-    xpaset -p DS9Test array $2
-    xpaget DS9Test array $3 > foo.arr
-    xpaset -p DS9Test frame new
-    xpaset -p DS9Test array foo.arr$4
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame delete
-    xpaset -p DS9Test frame clear
-}
-
-initit () {
-    echo "Testing $1"
-    unset opt
-}
-
-testit () {
-    opt="$opt -export array foo.arr $1 -sleep .1"
-    opt="$opt -frame new -array foo.arr$2"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
-    fi
-    opt="$opt -frame delete -sleep .1"
-}
-
-doit () {
-    eval ds9 -title DS9Test -prefs auto recovery no -tile -array $1 "$opt" -exit
-    echo "PASSED"
-}
-
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test -prefs auto recovery no &
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-    sleep 1
-}
+. "$(dirname "$0")/iolib.sh"
+what=array
+ext=arr
+who=
+. "$(dirname "$0")/arraylib.sh"
 
 # slow down?
 slow=0
@@ -96,231 +22,179 @@ echo "*** array.sh ***"
 # Command Line
 
 if [ "$1" = "command" -o  -z "$1" ]; then
-echo "Testing Command File"
+phase_begin "Command File"
 
 echo ".. char"
-ds9 -title DS9Test -prefs auto recovery no -array array/char.arr[dim=256,bitpix=8] &
-KillIt
+CmdLoad -array array/char.arr[dim=256,bitpix=8]
 
 echo ".. char gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/char.arr.gz[dim=256,bitpix=8] &
-KillIt
+CmdLoad -array array/char.arr.gz[dim=256,bitpix=8]
 
 echo ".. short little"
-ds9 -title DS9Test -prefs auto recovery no -array array/short_little.arr[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -array array/short_little.arr[dim=256,bitpix=16,arch=little]
 
 echo ".. short little gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/short_little.arr.gz[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -array array/short_little.arr.gz[dim=256,bitpix=16,arch=little]
 
 echo ".. short big"
-ds9 -title DS9Test -prefs auto recovery no -array array/short_big.arr[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -array array/short_big.arr[dim=256,bitpix=16,arch=big]
 
 echo ".. short big gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/short_big.arr.gz[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -array array/short_big.arr.gz[dim=256,bitpix=16,arch=big]
 
 echo ".. ushort little"
-ds9 -title DS9Test -prefs auto recovery no -array array/ushort_little.arr[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -array array/ushort_little.arr[dim=256,bitpix=-16,arch=little]
 
 echo ".. ushort little gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/ushort_little.arr.gz[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -array array/ushort_little.arr.gz[dim=256,bitpix=-16,arch=little]
 
 echo ".. ushort big"
-ds9 -title DS9Test -prefs auto recovery no -array array/ushort_big.arr[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -array array/ushort_big.arr[dim=256,bitpix=-16,arch=big]
 
 echo ".. ushort big gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/ushort_big.arr.gz[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -array array/ushort_big.arr.gz[dim=256,bitpix=-16,arch=big]
 
 echo ".. int little"
-ds9 -title DS9Test -prefs auto recovery no -array array/int_little.arr[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -array array/int_little.arr[dim=256,bitpix=32,arch=little]
 
 echo ".. int little gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/int_little.arr.gz[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -array array/int_little.arr.gz[dim=256,bitpix=32,arch=little]
 
 echo ".. int big"
-ds9 -title DS9Test -prefs auto recovery no -array array/int_big.arr[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -array array/int_big.arr[dim=256,bitpix=32,arch=big]
 
 echo ".. int big gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/int_big.arr.gz[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -array array/int_big.arr.gz[dim=256,bitpix=32,arch=big]
 
 echo ".. longlong little"
-ds9 -title DS9Test -prefs auto recovery no -array array/longlong_little.arr[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -array array/longlong_little.arr[dim=256,bitpix=64,arch=little]
 
 echo ".. longlong little gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/longlong_little.arr.gz[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -array array/longlong_little.arr.gz[dim=256,bitpix=64,arch=little]
 
 echo ".. longlong big"
-ds9 -title DS9Test -prefs auto recovery no -array array/longlong_big.arr[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -array array/longlong_big.arr[dim=256,bitpix=64,arch=big]
 
 echo ".. longlong big gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/longlong_big.arr.gz[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -array array/longlong_big.arr.gz[dim=256,bitpix=64,arch=big]
 
 echo ".. float little"
-ds9 -title DS9Test -prefs auto recovery no -array array/float_little.arr[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -array array/float_little.arr[dim=256,bitpix=-32,arch=little]
 
 echo ".. float little gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/float_little.arr.gz[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -array array/float_little.arr.gz[dim=256,bitpix=-32,arch=little]
 
 echo ".. float big"
-ds9 -title DS9Test -prefs auto recovery no -array array/float_big.arr[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -array array/float_big.arr[dim=256,bitpix=-32,arch=big]
 
 echo ".. float big gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/float_big.arr.gz[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -array array/float_big.arr.gz[dim=256,bitpix=-32,arch=big]
 
 echo ".. double little"
-ds9 -title DS9Test -prefs auto recovery no -array array/double_little.arr[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -array array/double_little.arr[dim=256,bitpix=-64,arch=little]
 
 echo ".. double little gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/double_little.arr.gz[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -array array/double_little.arr.gz[dim=256,bitpix=-64,arch=little]
 
 echo ".. double big"
-ds9 -title DS9Test -prefs auto recovery no -array array/double_big.arr[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -array array/double_big.arr[dim=256,bitpix=-64,arch=big]
 
 echo ".. double big gzip"
-ds9 -title DS9Test -prefs auto recovery no -array array/double_big.arr.gz[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -array array/double_big.arr.gz[dim=256,bitpix=-64,arch=big]
 
-echo "PASSED"
+phase_end
 fi
 
 # Stdin
 
 if [ "$1" = "stdin" -o  -z "$1" ]; then
-echo "Testing Command Stdin"
+phase_begin "Command Stdin"
 
 echo ".. char"
-cat array/char.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=8] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=8] < array/char.arr
 
 echo ".. char gzip"
-cat array/char.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=8] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=8] < array/char.arr.gz
 
 echo ".. short little"
-cat array/short_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=16,arch=little] < array/short_little.arr
 
 echo ".. short little gzip"
-cat array/short_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=16,arch=little] < array/short_little.arr.gz
 
 echo ".. short big"
-cat array/short_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=16,arch=big] < array/short_big.arr
 
 echo ".. short big gzip"
-cat array/short_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=16,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=16,arch=big] < array/short_big.arr.gz
 
 echo ".. ushort little"
-cat array/ushort_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-16,arch=little] < array/ushort_little.arr
 
 echo ".. ushort little gzip"
-cat array/ushort_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-16,arch=little] < array/ushort_little.arr.gz
 
 echo ".. ushort big"
-cat array/ushort_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-16,arch=big] < array/ushort_big.arr
 
 echo ".. ushort big gzip"
-cat array/ushort_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-16,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-16,arch=big] < array/ushort_big.arr.gz
 
 echo ".. int little"
-cat array/int_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=32,arch=little] < array/int_little.arr
 
 echo ".. int little gzip"
-cat array/int_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=32,arch=little] < array/int_little.arr.gz
 
 echo ".. int big"
-cat array/int_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=32,arch=big] < array/int_big.arr
 
 echo ".. int big gzip"
-cat array/int_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=32,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=32,arch=big] < array/int_big.arr.gz
 
 echo ".. longlong little"
-cat array/longlong_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=64,arch=little] < array/longlong_little.arr
 
 echo ".. longlong little gzip"
-cat array/longlong_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=64,arch=little] < array/longlong_little.arr.gz
 
 echo ".. longlong big"
-cat array/longlong_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=64,arch=big] < array/longlong_big.arr
 
 echo ".. longlong big gzip"
-cat array/longlong_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=64,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=64,arch=big] < array/longlong_big.arr.gz
 
 echo ".. float little"
-cat array/float_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-32,arch=little] < array/float_little.arr
 
 echo ".. float little gzip"
-cat array/float_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-32,arch=little] < array/float_little.arr.gz
 
 echo ".. float big"
-cat array/float_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-32,arch=big] < array/float_big.arr
 
 echo ".. float big gzip"
-cat array/float_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-32,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-32,arch=big] < array/float_big.arr.gz
 
 echo ".. double little"
-cat array/double_little.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-64,arch=little] < array/double_little.arr
 
 echo ".. double little gzip"
-cat array/double_little.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=little] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-64,arch=little] < array/double_little.arr.gz
 
 echo ".. double big"
-cat array/double_big.arr | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-64,arch=big] < array/double_big.arr
 
 echo ".. double big gzip"
-cat array/double_big.arr.gz | ds9 -title DS9Test -prefs auto recovery no -array -[dim=256,bitpix=-64,arch=big] &
-KillIt
+CmdLoad -array -[dim=256,bitpix=-64,arch=big] < array/double_big.arr.gz
 
-echo "PASSED"
+phase_end
 fi
 
 # export
 
 if [ "$1" = "export" -o -z "$1" ]; then
-echo "Testing Command export"
+phase_begin "Command export"
 
 initit ".. char"
 testit little [dim=256,bitpix=8]
@@ -409,14 +283,14 @@ doit array/double_big.arr[dim=256,bitpix=-64,arch=big]
 initit ".. double big big"
 testit big [dim=256,bitpix=-64,arch=big]
 doit array/double_big.arr[dim=256,bitpix=-64,arch=big]
-
+phase_end
 fi
 
 # XPA
 if [ "$1" = "xpa" -o  -z "$1" ]; then
-echo "Testing XPA File"
+phase_begin "XPA File"
 
-StartDS9
+StartDS9 $startframe
 
 DoXPA ".. char" array/char.arr[dim=256,bitpix=8]
 DoXPA ".. char gzip" array/char.arr.gz[dim=256,bitpix=8]
@@ -445,15 +319,15 @@ DoXPA ".. double little gzip" array/double_little.arr.gz[dim=256,bitpix=-64,arch
 DoXPA ".. double big" array/double_big.arr[dim=256,bitpix=-64,arch=big]
 DoXPA ".. double big gzip" array/double_big.arr.gz[dim=256,bitpix=-64,arch=big]
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 # XPA
 if [ "$1" = "xpastdin" -o  -z "$1" ]; then
-echo "Testing XPA Stdin"
+phase_begin "XPA Stdin"
 
-StartDS9
+StartDS9 $startframe
 
 DoXPAStdin ".. char" array/char.arr [dim=256,bitpix=8]
 DoXPAStdin ".. char gzip" array/char.arr.gz [dim=256,bitpix=8]
@@ -482,15 +356,15 @@ DoXPAStdin ".. double little gzip" array/double_little.arr.gz [dim=256,bitpix=-6
 DoXPAStdin ".. double big" array/double_big.arr [dim=256,bitpix=-64,arch=big]
 DoXPAStdin ".. double big gzip" array/double_big.arr.gz [dim=256,bitpix=-64,arch=big]
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 # XPA stdout
 if [ "$1" = "xpastdout" -o  -z "$1" ]; then
-echo "Testing XPA Stdout"
+phase_begin "XPA Stdout"
 
-StartDS9
+StartDS9 $startframe
 
 DoXPAStdout ".. char" array/char.arr[dim=256,bitpix=8] little [dim=256,bitpix=8]
 DoXPAStdout ".. short little little" array/short_little.arr[dim=256,bitpix=16,arch=little] little [dim=256,bitpix=16,arch=little]
@@ -518,9 +392,10 @@ DoXPAStdout ".. double little big" array/double_little.arr[dim=256,bitpix=-64,ar
 DoXPAStdout ".. double big little" array/double_big.arr[dim=256,bitpix=-64,arch=big] little [dim=256,bitpix=-64,arch=little]
 DoXPAStdout ".. double big big" array/double_big.arr[dim=256,bitpix=-64,arch=big] big [dim=256,bitpix=-64,arch=big]
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 rm -f foo.*
 echo "DONE"
+finish

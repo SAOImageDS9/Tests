@@ -1,3 +1,6 @@
+#!/bin/bash
+. "$(dirname "$0")/iolib.sh"
+
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
 	ds9 -title DS9Test -prefs auto recovery no &
@@ -142,25 +145,13 @@ echo "`echo "$files" | wc -l | tr -d ' '` files under $where/"
 
 # Command Line
 if [ "$mode" = "command" -o -z "$mode" ]; then
-echo "Testing Command Line File"
-
-if command -v timeout > /dev/null 2>&1; then
-    tmout="timeout 10s"
-else
-    tmout=
-    echo " (no timeout command; a wedged ds9 will stall this phase)"
-fi
-
+phase_begin "Command Line File"
+sl=; [ "$slow" = "1" ] && sl="-sleep 1"
 for f in $files
 do
-    echo " ${f#$where/}"
-    opt="-$what native $f -sleep .1"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
-    fi
-    $tmout ds9 -title DS9Test -prefs auto recovery no $opt -exit
+    cmdline_check "${f#$where/}" $f.sav -$what native $f -sleep .1 $sl
 done
-echo "PASSED"
+phase_end
 fi
 
 # Baselines, from the twins
@@ -225,6 +216,7 @@ if [ "$failed" = "0" -a "$nobase" = "0" ]; then
     echo "PASSED"
 else
     echo "FAILED"
+    bad "phase FAILED (details above)"
 fi
 fi
 
@@ -255,7 +247,9 @@ if [ "$failed" = "0" -a "$nobase" = "0" ]; then
     echo "PASSED"
 else
     echo "FAILED"
+    bad "phase FAILED (details above)"
 fi
 fi
 
 echo "DONE"
+finish
