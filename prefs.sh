@@ -40,6 +40,10 @@ tryit () {
 echo
 echo "*** prefs.sh ***"
 
+# ds9 asks (a modal dialog) before sourcing a prefs file that group or
+# others can write (SourceInitFile in ds9/library/util.tcl). A checkout made
+# under umask 002 leaves prefs/*.prf group-writable, and cp keeps that, so
+# every copy is made user-only read+write.
 for f in prefs/*.prf
 do
     b=$(basename $f)
@@ -47,11 +51,13 @@ do
     v=${b#ds9.}
     rm -rf $HOME/.$T $HOME/.$T.prf
     cp $f $HOME/.$T.prf
+    chmod 600 $HOME/.$T.prf
     tryit "$b as ~/.$T.prf" $HOME/.$T.prf
 
     rm -rf $HOME/.$T $HOME/.$T.prf
     mkdir $HOME/.$T
     cp $f $HOME/.$T/$T.$v
+    chmod 600 $HOME/.$T/$T.$v
     tryit "$b as ~/.$T/$T.$v" $HOME/.$T/$T.$v
 done
 rm -rf $HOME
