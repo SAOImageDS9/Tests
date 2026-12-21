@@ -28,6 +28,8 @@ cd "$IODIR" || exit 2
 
 T=DS9Test
 W=$(mktemp -d "${TMPDIR:-/tmp}/ds9io.XXXXXX")
+# everything under $W is removed on exit, so never go on without it
+[ -n "$W" ] && [ -d "$W" ] || { echo "iolib.sh: mktemp -d failed"; exit 2; }
 IOLOG=$W/io.log
 HOOK=$IODIR/iohook.tcl
 REPORT=$IODIR/ioreport.tcl

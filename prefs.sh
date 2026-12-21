@@ -13,9 +13,19 @@ echo "Prefs Tests"
 # and the wrong name for a ds9 titled DS9Test -- so no prefs file was
 # ever loaded.)
 
-HOME=/tmp/ds9_prefs/home
-rm -rf $HOME
-mkdir -p $HOME
+# ds9 looks for prefs under $HOME, so this runs with a throwaway home:
+# a fresh directory inside iolib's mktemp work dir $W, which iolib's exit
+# trap removes. Nothing here deletes $HOME itself, and every path below
+# is built from $PH, never from $HOME, so a HOME that somehow pointed back
+# at the real one would still never be touched.
+PH="$W/home"
+case "$PH" in
+    "${TMPDIR:-/tmp}"/ds9io.*/home) ;;
+    *) echo "prefs.sh: unexpected scratch home '$PH'; not running"; exit 2 ;;
+esac
+mkdir "$PH" || exit 2
+HOME="$PH"
+export HOME
 
 check=$W/prefscheck.tcl
 cat > $check <<EOF
@@ -49,16 +59,15 @@ do
     b=$(basename $f)
 
     v=${b#ds9.}
-    rm -rf $HOME/.$T $HOME/.$T.prf
-    cp $f $HOME/.$T.prf
-    chmod 600 $HOME/.$T.prf
-    tryit "$b as ~/.$T.prf" $HOME/.$T.prf
+    rm -rf "$PH/.$T" "$PH/.$T.prf"
+    cp $f "$PH/.$T.prf"
+    chmod 600 "$PH/.$T.prf"
+    tryit "$b as ~/.$T.prf" "$PH/.$T.prf"
 
-    rm -rf $HOME/.$T $HOME/.$T.prf
-    mkdir $HOME/.$T
-    cp $f $HOME/.$T/$T.$v
-    chmod 600 $HOME/.$T/$T.$v
-    tryit "$b as ~/.$T/$T.$v" $HOME/.$T/$T.$v
+    rm -rf "$PH/.$T" "$PH/.$T.prf"
+    mkdir "$PH/.$T"
+    cp $f "$PH/.$T/$T.$v"
+    chmod 600 "$PH/.$T/$T.$v"
+    tryit "$b as ~/.$T/$T.$v" "$PH/.$T/$T.$v"
 done
-rm -rf $HOME
 finish
