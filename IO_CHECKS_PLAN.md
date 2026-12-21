@@ -612,3 +612,14 @@ losing the visual review.
 - xpa.sh runs every section in one ds9; a failure in one section can
   leave state for the next. `starttest` already resets frames; is that
   enough, or should failing sections restart ds9?
+  **Done:** a hang did cost the rest of the run (`skyview update crosshair`
+  once stopped it at section 102 of 126). With `XPA_ONHANG=restart`
+  (iolib.sh, set in xpa.sh), when ds9 stops answering or goes away the
+  section gets one failure naming it, its remaining XPA calls are skipped
+  at once, and the next section's `starttest` (`ds9_recover`) starts a
+  fresh ds9 with the same arguments and `ds9_setup`. Checked by forcing a
+  hang (`after 600000`) and an `exit` in zscale: zoom and backup after it
+  still ran and passed, and no ds9 was left over. Other scripts keep the
+  old behaviour (end the script). A full xpa.sh run with it: all 126
+  sections ran, 671s, failures only the known ones (CDS, cd, prefs,
+  nameserver).

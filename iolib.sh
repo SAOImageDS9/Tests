@@ -139,6 +139,10 @@ __xpawatch() {
 	local n=$(( $(cat $__xpafails 2>/dev/null || echo 0) + 1 ))
 	echo $n > $__xpafails
 	if [ $n -ge $XPA_GIVEUP ]; then
+	    if [ "$XPA_ONHANG" = restart ]; then
+		__xpahung "ds9 stopped answering: $n XPA calls in a row timed out at ${XPA_TIMEOUT}s or got no response (a modal dialog, or still waiting on a network request?)"
+		return $1
+	    fi
 	    echo "  FAIL ds9 stopped answering: $n XPA calls in a row timed out at ${XPA_TIMEOUT}s or got no response (a modal dialog, or still waiting on a network request?); giving up" >&2
 	    [ -n "$XPA_STRICT" ] && __xpafail "ds9 stopped answering; the rest of the script was not run"
 	    kill -TERM $$ 2>/dev/null
@@ -162,6 +166,9 @@ __xpafailed=$W/.xpafailed
 __xpa() {
     local tool=$1 rc
     shift
+    # ds9 hung earlier in this section (XPA_ONHANG=restart): skip the rest
+    # of the section's calls at once; ds9_recover restarts ds9 for the next
+    [ -f $W/.hung ] && return 1
     if [ -z "$XPA_STRICT" ]; then
 	$TMOUT ${TMOUT:+$XPA_TIMEOUT} "$tool" "$@"
 	__xpawatch $?
@@ -180,6 +187,10 @@ __xpa() {
 	case $why in
 	    *"no 'xpa"*" access points match"*)
 		# ds9 is gone: say so once, instead of failing every call left
+		if [ "$XPA_ONHANG" = restart ]; then
+		    __xpahung "ds9 is no longer running (it exited, crashed, or was killed)"
+		    return $rc
+		fi
 		echo "  FAIL ds9 is no longer running (it exited, crashed, or was killed); giving up" >&2
 		__xpafail "ds9 is no longer running; the rest of the script was not run"
 		kill -TERM $$ 2>/dev/null ;;
@@ -189,6 +200,26 @@ __xpa() {
 	esac
     fi
     __xpawatch $rc
+}
+# XPA_ONHANG=restart (xpa.sh, which runs a hundred-odd sections in one
+# ds9): instead of ending the script when ds9 stops answering or goes
+# away, record one failure for the section, skip the rest of its XPA
+# calls, and let the next section's ds9_recover start a fresh ds9.
+__xpahung() {
+    [ -f $W/.hung ] && return
+    __xpafail "${tt:+section '$tt': }$1; the rest of the section was skipped and ds9 restarted"
+    touch $W/.hung
+}
+# ds9_recover: if ds9 hung (XPA_ONHANG=restart), stop it and start a new
+# one with StartDS9's original arguments, then run the script's
+# ds9_setup, if it has one. Call it where each section begins.
+ds9_recover() {
+    [ -f $W/.hung ] || return 0
+    echo "  (restarting ds9)" >&2
+    StopDS9
+    rm -f $W/.hung
+    StartDS9 "${__ds9args[@]}"
+    if type ds9_setup > /dev/null 2>&1; then ds9_setup; fi
 }
 __xpafail() {
     printf '%s\n' "$1" >> $__xpafailed
@@ -425,6 +456,7 @@ StartDS9() {
 	finish
     fi
     rm -rf ~/$T.auto ~/$T.auto.dir
+    __ds9args=("$@")	# for ds9_recover
     # 30m: guards against a wedged ds9 outliving the script
     $TMOUT ${TMOUT:+30m} ds9 -title $T -prefs auto recovery no "$@" > $DS9OUT 2>&1 &
     DS9PID=$!

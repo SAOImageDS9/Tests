@@ -3,11 +3,18 @@ XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 # some sections query network services (sia, footprint, 2mass, dss*);
 # ds9's own http timeout is 20s a request (below), and some make several
 XPA_TIMEOUT=90
+# a hung section (a network request that never returns, a dialog) costs
+# that section, not the rest of the run: ds9 is restarted for the next
+XPA_ONHANG=restart
 echo "XPA Tests"
 
 echo "Starting DS9..."
 StartDS9 -tcl
-echo 'set ::ihttp(timeout) 20000' | xpaset DS9Test tcl
+# what every ds9 this script starts needs (ds9_recover runs it again)
+ds9_setup () {
+    echo 'set ::ihttp(timeout) 20000' | xpaset DS9Test tcl
+}
+ds9_setup
 
 
 
@@ -50,6 +57,7 @@ testit () {
 # loaded, so a failure in one section can not leave the wrong (or no)
 # frames behind for the next one
 starttest () {
+    ds9_recover
     xpaset -p DS9Test frame delete all
     xpaset -p DS9Test frame new
     xpaset -p DS9Test fits fits/img.fits
@@ -1994,6 +2002,7 @@ fi
 tt="healpix"
 if [ "$1" = "$tt" -o -z "$1" ]; then
 echo -n "$tt..."
+ds9_recover
 # all-sky projections and options for HEALPix tables (proj=, lon0=)
 for f in "fits/hpxproj/ring64_gal.fits[proj=ait]" \
 	 "fits/hpxproj/ring64_gal.fits[proj=mol,lon0=180]" \
