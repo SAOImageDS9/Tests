@@ -43,6 +43,23 @@ case $(uname -s) in
     *)  IOWIN= ;;
 esac
 cd "$IODIR" || exit 2
+
+# rm_autosave [title]: remove the auto-recovery files a crashed or killed
+# ds9 titled <title> (default $T) leaves behind, which make the next one
+# stop at a modal "Found Auto Backup, restore?" dialog. ds9 writes them
+# to GetAppDataHome (autosave.tcl): $HOME on unix/aqua, but %APPDATA% on
+# Windows, falling back to $HOME when APPDATA is unset. APPDATA is read
+# at each call, not here, so a script that points it elsewhere
+# (prefs.sh) cleans where its ds9 wrote.
+rm_autosave() {
+    local t=${1:-$T} d
+    [ -n "$t" ] || return 0
+    for d in "$HOME" ${IOWIN:+"$APPDATA"}; do
+	[ -n "$d" ] || continue
+	[ -n "$IOWIN" ] && d=$(cygpath -u "$d")
+	rm -rf "$d/$t.auto" "$d/$t.auto.dir"
+    done
+}
 IOLOG=$W/io.log
 HOOK=$IODIR/iohook.tcl
 REPORT=$IODIR/ioreport.tcl
@@ -56,7 +73,9 @@ mkdir -p $PROBEDIR
 if [ -z "$IOSUITE" ]; then
     case $(basename "$0") in
 	full.sh)
-	    IOSUITE=$(ps -o command= -p $PPID 2>/dev/null | grep -oE '[A-Za-z0-9_]+\.sh' | tail -1) ;;
+	    # the caller's command line, from its `ps -ef' line (PID is the
+	    # 2nd column everywhere; Cygwin's ps has no -o)
+	    IOSUITE=$(ps -ef 2>/dev/null | awk -v p=$PPID 'NR > 1 && $2 == p' | grep -oE '[A-Za-z0-9_]+\.sh' | tail -1) ;;
     esac
     IOSUITE=${IOSUITE:-$(basename "$0")}
 fi
@@ -435,7 +454,7 @@ __ds9_oneshot() {
 	*)  MSG="ds9 exited $RUN_RC (crashed?)"
 	    [ -s $DS9OUT ] && MSG="$MSG; ds9 said: $(head -c 200 $DS9OUT | tr '\n' ' ')" ;;
     esac
-    rm -rf ~/$T.auto ~/$T.auto.dir
+    rm_autosave
     return 1
 }
 
@@ -467,12 +486,23 @@ cmdline_check() {
 
 # ---- the long-lived XPA instance -------------------------------------------
 
+# pgrep is not everywhere (Cygwin lacks it), so these use `ps -ef', whose
+# columns start UID PID PPID on Linux, macOS and Cygwin alike.
+# ps_children <pid>: the PIDs whose parent is <pid>
+ps_children() { ps -ef | awk -v p="$1" 'NR > 1 && $3 == p {print $2}'; }
+# ps_matching <text>: "PID command" of each process whose line has <text>
+# (index(), not a regex, so <text> is taken literally). Only for messages.
+ps_matching() {
+    ps -ef | awk -v s="$1" -v me=$$ 'NR > 1 && index($0, s) && $2 != me && !index($0, "awk -v s=") {
+	c = $0; sub(/^ *[^ ]+ +[^ ]+ +[^ ]+ +/, "", c); print $2, c}'
+}
+
 StartDS9() {
     if [ "$(nds9)" -ge 1 ]; then
-	bad "a $T is already registered before this script started it (a stray from an earlier run?): $(pgrep -fl "title $T" | tr '\n' ' ')"
+	bad "a $T is already registered before this script started it (a stray from an earlier run?): $(ps_matching "title $T" | tr '\n' ' ')"
 	finish
     fi
-    rm -rf ~/$T.auto ~/$T.auto.dir
+    rm_autosave
     __ds9args=("$@")	# for ds9_recover
     # 30m: guards against a wedged ds9 outliving the script
     $TMOUT ${TMOUT:+30m} ds9 -title $T -prefs auto recovery no "$@" > $DS9OUT 2>&1 &
@@ -519,7 +549,7 @@ StopDS9() {
     # (a ds9 busy in a long command does not act on TERM: KILL after 3s)
     if kill -0 $DS9PID 2>/dev/null; then
 	local kids
-	kids=$(pgrep -P $DS9PID)
+	kids=$(ps_children $DS9PID)
 	kill $kids $DS9PID 2>/dev/null
 	for i in $(seq 1 12); do
 	    kill -0 $kids $DS9PID 2>/dev/null || break
@@ -529,7 +559,7 @@ StopDS9() {
     fi
     wait $DS9PID 2>/dev/null
     DS9PID=
-    rm -rf ~/$T.auto ~/$T.auto.dir
+    rm_autosave
 }
 
 # fits size of the current frame, "0 0" when it is empty
@@ -587,7 +617,7 @@ iocleanup() {
     fi
     StopDS9
     rm -rf "$W" foo.*
-    rm -rf ~/$T.auto ~/$T.auto.dir
+    rm_autosave
     exit $rc
 }
 trap iocleanup EXIT

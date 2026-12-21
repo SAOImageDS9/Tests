@@ -31,6 +31,19 @@ fi
 
 echo "** mosaicwcs.sh **"
 
+# Clear auto-recovery files a crashed ds9 left, or the next one stops at a
+# "Found Auto Backup, restore?" dialog. ds9 writes them to $HOME on
+# unix/aqua but to %APPDATA% on Windows (GetAppDataHome; iolib.sh's
+# rm_autosave does the same).
+rm_autosave () {
+    local d
+    for d in "$HOME" "$APPDATA"; do
+	[ -n "$d" ] || continue
+	command -v cygpath > /dev/null 2>&1 && d=`cygpath -u "$d"`
+	rm -rf "$d/$X.auto" "$d/$X.auto.dir"
+    done
+}
+
 xs () { timeout 90 xpaset "$@"; }
 xg () { timeout 90 xpaget "$@" 2>/dev/null; }
 
@@ -76,7 +89,7 @@ if [ "`xpaaccess $X`" = yes ]; then
     echo "A ds9 called $X is already running; quit it first."
     exit 1
 fi
-rm -rf ~/$X.auto ~/$X.auto.dir
+rm_autosave
 ds9 -title $X -prefs auto recovery no > $tmp/ds9.out 2>&1 &
 pid=$!
 trap cleanup EXIT
