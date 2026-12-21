@@ -4,6 +4,13 @@ echo "SAMP Tests"
 . "$(dirname "$0")/iolib.sh"
 XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 
+# samp.tcl drives ds9 with ds9's own SAMP client from the ds9 source tree:
+# $DS9_SRC, else the directory above Tests/, else above the ds9 on PATH.
+# Find it once here, so a missing tree is one clear error, not one per section.
+cd "$(dirname "$0")" || exit 2
+ds9src=$(SAMP_FINDSRC_ONLY=1 tclsh samp.tcl) || exit 2
+echo "SAMP client from $ds9src/ds9"
+
 # iolib's StartDS9: refuses a stray DS9Test, waits until ds9 is ready,
 # keeps ds9's output off this script's (a caller reading it would
 # otherwise wait for ds9 to exit), and stops ds9 when the script ends

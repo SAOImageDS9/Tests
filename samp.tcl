@@ -2,13 +2,52 @@
 #  Smithsonian Astrophysical Observatory, Cambridge, MA, USA
 #  For conditions of distribution and use, see copyright notice in "copyright"
 
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/xmlrpc.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/sampclient.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/utilshare.tcl
+# The SAMP client is ds9's own (ds9/library and ds9/parsers in the ds9
+# source tree). Find that tree, first match wins:
+#   1. $DS9_SRC
+#   2. the directory above this script (Tests/ checked out inside ds9)
+#   3. the directory above the ds9 found on PATH (a build's bin/ds9)
+# Kept to Tcl 8.5: samp.sh runs whatever tclsh is on PATH.
+proc SAMPFindSrc {} {
+    global env
+    set tried {}
+    set cands {}
+    if {[info exists env(DS9_SRC)] && $env(DS9_SRC) ne {}} {
+	lappend cands "\$DS9_SRC" $env(DS9_SRC)
+    }
+    lappend cands {script} \
+	[file dirname [file dirname [file normalize [info script]]]]
+    set exe [lindex [auto_execok ds9] 0]
+    if {$exe ne {}} {
+	# follow symlinks to the real binary, e.g. ~/bin/ds9 -> build/bin/ds9
+	set exe [file normalize $exe]
+	for {set ii 0} {$ii<10 && [file type $exe] eq {link}} {incr ii} {
+	    set exe [file normalize \
+		[file join [file dirname $exe] [file readlink $exe]]]
+	}
+	lappend cands "ds9 on PATH" [file dirname [file dirname $exe]]
+    }
+    foreach {how dir} $cands {
+	if {[file readable [file join $dir ds9 library sampclient.tcl]]} {
+	    return $dir
+	}
+	lappend tried "  $how: $dir"
+    }
+    puts stderr "samp.tcl: can't find the ds9 source (ds9/library/sampclient.tcl).\nTried:\n[join $tried \n]\nSet DS9_SRC to the ds9 source tree."
+    exit 2
+}
 
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpclex.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpcparser.tab.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpcparser.tcl
+set ds9src [SAMPFindSrc]
+# samp.sh asks once, before starting ds9, where the client comes from
+if {[info exists env(SAMP_FINDSRC_ONLY)]} {
+    puts $ds9src
+    exit 0
+}
+foreach ff {library/xmlrpc.tcl library/sampclient.tcl library/utilshare.tcl
+    parsers/xmlrpclex.tcl parsers/xmlrpcparser.tab.tcl
+    parsers/xmlrpcparser.tcl} {
+    source [file join $ds9src ds9 $ff]
+}
 
 proc SAMPConnect {} {
     global debug
