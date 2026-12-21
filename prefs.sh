@@ -20,7 +20,7 @@ echo "Prefs Tests"
 # at the real one would still never be touched.
 PH="$W/home"
 case "$PH" in
-    "${TMPDIR:-/tmp}"/ds9io.*/home) ;;
+    */ds9io.*/home) ;;	# (on Cygwin $W is a C:/... path)
     *) echo "prefs.sh: unexpected scratch home '$PH'; not running"; exit 2 ;;
 esac
 mkdir "$PH" || exit 2

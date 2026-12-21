@@ -24,12 +24,25 @@
 # the whole timeout -- see iohook.tcl.
 
 IODIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-cd "$IODIR" || exit 2
 
 T=DS9Test
 W=$(mktemp -d "${TMPDIR:-/tmp}/ds9io.XXXXXX")
 # everything under $W is removed on exit, so never go on without it
 [ -n "$W" ] && [ -d "$W" ] || { echo "iolib.sh: mktemp -d failed"; exit 2; }
+
+# Cygwin: ds9 is a native Windows program, so it cannot open a Cygwin path
+# like /tmp/ds9io.X -- the files iolib hands it (hooks, the ready flag,
+# io.log) must be Windows paths. cygpath -m gives C:/... with forward
+# slashes, which Cygwin's own tools accept too. (The older scripts do the
+# same for their temp dirs.)
+case $(uname -s) in
+    CYGWIN*|MSYS*|MINGW*)
+	IOWIN=1
+	IODIR=$(cygpath -m "$IODIR")
+	W=$(cygpath -m "$W") ;;
+    *)  IOWIN= ;;
+esac
+cd "$IODIR" || exit 2
 IOLOG=$W/io.log
 HOOK=$IODIR/iohook.tcl
 REPORT=$IODIR/ioreport.tcl
@@ -43,7 +56,7 @@ mkdir -p $PROBEDIR
 if [ -z "$IOSUITE" ]; then
     case $(basename "$0") in
 	full.sh)
-	    IOSUITE=$(ps -o command= -p $PPID | grep -oE '[A-Za-z0-9_]+\.sh' | tail -1) ;;
+	    IOSUITE=$(ps -o command= -p $PPID 2>/dev/null | grep -oE '[A-Za-z0-9_]+\.sh' | tail -1) ;;
     esac
     IOSUITE=${IOSUITE:-$(basename "$0")}
 fi
@@ -232,7 +245,9 @@ xpa_expect_fail() { XPA_EXPECT_FAIL=1 "$@"; }
 xpa_failures() { [ -f $__xpafailed ] && wc -l < $__xpafailed | tr -d ' ' || echo 0; }
 # how many ds9s answer to $T. (xpaaccess -n exits non-zero when it finds
 # one, so `|| echo 0' would print a second number.)
-nds9() { local n; n=$(xpaaccess -n $T 2>/dev/null); echo ${n:-0}; }
+# (tr: a native Windows xpaaccess may end its line with \r, and "1\r" is
+# not a number to [ -ge ])
+nds9() { local n; n=$(xpaaccess -n $T 2>/dev/null | tr -cd '0-9'); echo ${n:-0}; }
 
 # ---- one-shot command-line runs ------------------------------------------
 
