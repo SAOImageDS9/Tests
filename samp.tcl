@@ -141,6 +141,43 @@ proc SAMPSendDS9 {proc mtype url cmd id} {
     SAMPSend $proc $params rr
 }
 
+# Reply checking: every set/get sent with call/callAll must come back
+# samp.ok. The response is parsed here on its way to sampclient's own
+# handler (which prints it); anything else -- samp.error, samp.warning,
+# or no response at all -- is written to $env(SAMP_FAIL_FILE), one line
+# a command, and the run exits 123 (unless a timeout already gave 124).
+rename samp.client.receiveResponse SAMPOrigReceiveResponse
+proc samp.client.receiveResponse {rpc} {
+    global lastreply
+
+    xmlrpcParams2List $rpc args
+    set status {}
+    set error {}
+    foreach mm [lindex $args 3] {
+	foreach {key val} $mm {
+	    switch -- $key {
+		samp.status {set status $val}
+		samp.error {set error [lindex $val 1]}
+	    }
+	}
+    }
+    set lastreply [list $status $error]
+    return [SAMPOrigReceiveResponse $rpc]
+}
+
+proc ReplyFail {cmd why} {
+    global env
+    global replyfails
+
+    incr replyfails
+    puts stderr "\nSAMP-Test: FAILED: $cmd: $why"
+    if {[info exists env(SAMP_FAIL_FILE)] && \
+	    ![catch {open $env(SAMP_FAIL_FILE) a} ch]} {
+	puts $ch "$cmd: $why"
+	close $ch
+    }
+}
+
 proc SAMPError {message} {
     puts stderr $message
 }
@@ -242,6 +279,42 @@ proc WatchdogExpired {} {
     set watchdog(id) [after 100 WatchdogExpired]
 }
 
+# send, then check the response (call and callAll only: notify gets none,
+# and callAndWait's comes back inside SAMPSend)
+proc CheckedSend {proc mtype url params id cmd} {
+    global lastreply
+    global watchdog
+
+    set lastreply {}
+    set timeouts $watchdog(count)
+    SAMPSendDS9 $proc $mtype $url $params $id
+    # a get is always sent as a call (SAMPSendDS9), so it always has one
+    if {$mtype == {ds9.get}} {
+	switch $proc {samp.hub.notify - samp.hub.notifyAll {set proc samp.hub.call}}
+    }
+    switch $proc {
+	samp.hub.call -
+	samp.hub.callAll {}
+	default {return}
+    }
+    # ds9 is the hub, and it is gone before it can answer a quit
+    if {$mtype == {ds9.set} && [lindex $params 0] in {quit exit}} {
+	return
+    }
+    # a timeout has been reported already
+    if {$watchdog(count) != $timeouts} {
+	return
+    }
+    if {$lastreply == {}} {
+	ReplyFail $cmd "no response"
+	return
+    }
+    lassign $lastreply status error
+    if {$status != {samp.ok}} {
+	ReplyFail $cmd [string trim "$status $error"]
+    }
+}
+
 proc prompt {proc block cmd id} {
     global samp
 
@@ -272,8 +345,9 @@ proc prompt {proc block cmd id} {
 
 	    if {[lsearch [SAMPGetAppsSubscriptions $mtype] $id]<0} {
 		puts {SAMP-Test: subscription ds9.set not found}
+		ReplyFail $cmd "ds9 has no ds9.set subscription"
 	    } else {
-		SAMPSendDS9 $proc $mtype $url $params $id
+		CheckedSend $proc $mtype $url $params $id $cmd
 	    }
 	}
 	get {
@@ -282,8 +356,9 @@ proc prompt {proc block cmd id} {
 
 	    if {[lsearch [SAMPGetAppsSubscriptions $mtype] $id]<0} {
 		puts {SAMP-Test: subscription ds9.get not found}
+		ReplyFail $cmd "ds9 has no ds9.get subscription"
 	    } else {
-		SAMPSendDS9 $proc $mtype {} $params $id
+		CheckedSend $proc $mtype {} $params $id $cmd
 	    }
 	}
 
@@ -365,6 +440,7 @@ set watchdog(count) 0
 set watchdog(streak) 0
 set watchdog(max) 3
 WatchdogLoadStreak
+set replyfails 0
 
 foreach arg $argv {
     switch $arg {
@@ -415,6 +491,9 @@ if {$block} {
 	    WatchdogSaveStreak
 	    if {$watchdog(count)} {
 		exit 124
+	    }
+	    if {$replyfails} {
+		exit 123
 	    }
 	    exit
 	}

@@ -580,6 +580,36 @@ using a local approximation". That message is set at `msg,level warning`
 level, so the pan works and xpaset still fails. SAMP looks at the level;
 XPA does not.
 
+#### samp: reply checks
+
+Before, a SAMP message counted as passed unless it timed out; a reply of
+`samp.error` went by unread. Now:
+
+- samp.tcl (the test client) reads each response on its way to
+  sampclient's handler. A `set`/`get` sent with call or callAll must come
+  back `samp.ok`; `samp.error`/`samp.warning` or no response at all is
+  written to `$SAMP_FAIL_FILE` with ds9's error text, and the section exits
+  123. notify/notifyAll get no response and are not checked; a `get` is
+  always sent as a call, so it is. `quit` is exempt: ds9 is the hub and is
+  gone before it can answer.
+- samp.sh turns each line into a `bad` ("<section>: <command>: samp.error
+  <text>"), and starts ds9 through iolib.sh (`StartDS9`, strict XPA for its
+  `starttest` loads). It used to reuse any running DS9Test and give ds9 the
+  script's own stdout, so a caller reading the output waited for ds9 to
+  exit.
+- Checked with a section of two bad commands: both failed with ds9's text
+  ("zoom to banana: samp.error parse error, expecting: integer, float, FIT,
+  found banana"; "get nosuchthing: samp.error Unknown command:
+  nosuchthing"), and zoom after them passed.
+
+Full run (670s), failures by kind:
+
+| Kind | Failures |
+|---|---|
+| network | catalog (CDS 404, and the foo.xml/rdb/tsv saves that therefore had nothing in them); dssstsci (non-FITS reply), dsseso, footprint, nameserver timeouts |
+| **disabled on purpose (security)** | `notes load`, `source`, `tcl` ×2: "samp.error Command not allowed" -- expected, kept as failures with the message |
+| **ds9 bug** | backup: `restore foo.bck` → "can't read var(top): no such element in array". Restore closes every image-server dialog through `ARDestroy` (ds9/library/ar.tcl), which reads `var(top)` unconditionally; after a DSS request that timed out, one of those arrays (dsao/deso/dstsci...) exists without `top`. Only happens after a failed DSS request, which is why it passes alone and in xpa.sh's run. Traceback captured with a SAMPReply hook. Not changed in ds9. |
+
 ### Tier 2 — the interactive scripts
 
 Keep the `read` pauses for a person, but give each step a set-then-get
