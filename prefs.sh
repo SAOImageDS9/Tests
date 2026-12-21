@@ -26,6 +26,16 @@ esac
 mkdir "$PH" || exit 2
 HOME="$PH"
 export HOME
+# On Windows ds9 keeps the per-version prefs directory under %APPDATA%
+# (GetAppDataHome in utilshare.tcl), and only $HOME/.<app>.prf under
+# $HOME. Point APPDATA at the same throwaway home, so both cases below
+# land where ds9 looks. This also hides a real %APPDATA%\.<app> left by
+# other suites, which would otherwise stop ds9 from ever falling back to
+# $HOME/.<app>.prf.
+if [ -n "$IOWIN" ]; then
+    APPDATA=$(cygpath -w "$PH")
+    export APPDATA
+fi
 
 check=$W/prefscheck.tcl
 cat > $check <<EOF
