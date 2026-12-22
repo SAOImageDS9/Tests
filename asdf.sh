@@ -1,4 +1,5 @@
 #!/bin/bash
+. "$(dirname "$0")/iolib.sh"
 
 echo "** asdf.sh **"
 
@@ -155,30 +156,13 @@ echo "`echo "$files" | wc -l | tr -d ' '` files under $where/"
 
 # Command Line
 if [ "$mode" = "command" -o -z "$mode" ]; then
-echo "Testing Command Line File"
-
-# `-exit' ends each run, but a file that wedges ds9 would otherwise stall the
-# whole phase with no way to tell which one did it. Bound each launch where
-# `timeout' is available, and run bare where it is not: this phase reports
-# PASSED unconditionally, so hardwiring `timeout' would turn its absence into
-# 193 "command not found" failures followed by a cheerful PASSED.
-if command -v timeout > /dev/null 2>&1; then
-    tmout="timeout 10s"
-else
-    tmout=
-    echo " (no timeout command; a wedged ds9 will stall this phase)"
-fi
-
+phase_begin "Command Line File"
+sl=; [ "$slow" = "1" ] && sl="-sleep 1"
 for f in $files
 do
-    echo " ${f#$where/}"
-    opt="-$what $f -sleep .1"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
-    fi
-    $tmout ds9 -title DS9Test -prefs auto recovery no $opt -exit
+    cmdline_check "${f#$where/}" $f.sav -$what $f -sleep .1 $sl
 done
-echo "PASSED"
+phase_end
 fi
 
 # Mask layers, which the per-file probe above cannot cover: a mask is a
@@ -273,6 +257,7 @@ if [ "$mfailed" = "0" ]; then
     echo "PASSED"
 else
     echo "FAILED"
+    bad "phase FAILED (details above)"
 fi
 fi
 
@@ -310,6 +295,7 @@ if [ "$efailed" = "0" ]; then
     echo "PASSED"
 else
     echo "FAILED"
+    bad "phase FAILED (details above)"
 fi
 fi
 
@@ -338,7 +324,9 @@ if [ "$failed" = "0" -a "$nobase" = "0" ]; then
     echo "PASSED"
 else
     echo "FAILED"
+    bad "phase FAILED (details above)"
 fi
 fi
 
 echo "DONE"
+finish

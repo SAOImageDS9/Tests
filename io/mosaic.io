@@ -1,0 +1,5 @@
+mosaic iraf mosaic/mosaicimage.fits	size {2080 2064} depth 1 bitpix 16 grid {{} 891 889 899 {} {} 892 897 894 {} {} 898 892 897 {} {} 887 896 896 {} {} {} {} {} {}} minmax {790 30175} center {273.7510478 31.3166728}
+mosaic mosaic/mosaicimage.fits	size {2080 2064} depth 1 bitpix 16 grid {{} 891 889 899 {} {} 892 897 894 {} {} 898 892 897 {} {} 887 896 896 {} {} {} {} {} {}} minmax {790 30175} center {273.7510478 31.3166728}
+mosaic wcs mosaic/mosaicimage.fits	size {2080 2064} depth 1 bitpix 16 grid {{} 891 889 899 {} {} 892 897 894 {} {} 898 892 897 {} {} 887 896 896 {} {} {} {} {} {}} minmax {790 30175} center {273.7510478 31.3166728}
+mosaiciraf mosaic/mosaicimage.fits	size {2080 2064} depth 1 bitpix 16 grid {{} 891 889 899 {} {} 892 897 894 {} {} 898 892 897 {} {} 887 896 896 {} {} {} {} {} {}} minmax {790 30175} center {273.7510478 31.3166728}
+mosaicwcs mosaic/mosaicimage.fits	size {2080 2064} depth 1 bitpix 16 grid {{} 891 889 899 {} {} 892 897 894 {} {} 898 892 897 {} {} 887 896 896 {} {} {} {} {} {}} minmax {790 30175} center {273.7510478 31.3166728}

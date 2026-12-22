@@ -1,4 +1,5 @@
-#!/bin/sh
+#!/bin/bash
+. "$(dirname "$0")/iolib.sh"
 # Native XISF loading (TODO_XISF.md), through ds9's own `xisf' command.
 #
 #   ./xisf.sh            all phases
@@ -105,19 +106,13 @@ echo "`echo "$files" | wc -l | tr -d ' '` files under $where/"
 
 # Command Line
 if [ "$mode" = "command" -o -z "$mode" ]; then
-echo "Testing Command Line File"
-if command -v timeout > /dev/null 2>&1; then
-    tmout="timeout 10s"
-else
-    tmout=
-    echo " (no timeout command; a wedged ds9 will stall this phase)"
-fi
+phase_begin "Command Line File"
+sl=; [ "$slow" = "1" ] && sl="-sleep 1"
 for f in $files
 do
-    echo " ${f#$where/}"
-    $tmout ds9 -title DS9Test -prefs auto recovery no -xisf $f -sleep .1 -exit > /dev/null 2>&1
+    cmdline_check "${f#$where/}" $f.sav -xisf $f -sleep .1 $sl
 done
-echo "PASSED"
+phase_end
 fi
 
 # Mask layers: a second load into a frame that already holds an image. The
@@ -166,7 +161,7 @@ xpaset -p DS9Test frame delete
 rm -f $tmp
 xpaset -p DS9Test quit
 echo "$cpassed passed, $cfailed failed"
-[ "$cfailed" = "0" ] && echo "PASSED" || echo "FAILED"
+if [ "$cfailed" = "0" ]; then echo "PASSED"; else echo "FAILED"; bad "phase FAILED (details above)"; fi
 fi
 
 # What only the UI and scripting layer can get wrong.
@@ -289,7 +284,7 @@ xpaset -p DS9Test frame delete all
 rm -f $tmp
 xpaset -p DS9Test quit
 echo "$cpassed passed, $cfailed failed"
-[ "$cfailed" = "0" ] && echo "PASSED" || echo "FAILED"
+if [ "$cfailed" = "0" ]; then echo "PASSED"; else echo "FAILED"; bad "phase FAILED (details above)"; fi
 fi
 
 if [ "$mode" = "xpa" -o -z "$mode" ]; then
@@ -308,7 +303,9 @@ if [ "$failed" = "0" -a "$nobase" = "0" ]; then
     echo "PASSED"
 else
     echo "FAILED"
+    bad "phase FAILED (details above)"
 fi
 fi
 
 echo "DONE"
+finish

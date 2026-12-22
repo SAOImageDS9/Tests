@@ -1,22 +1,5 @@
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	# 30m, not a couple of minutes: the bound guards against a wedged
-	# ds9, and a suite that outlives it loses ds9 mid-run, after which
-	# checks that compare two empty readbacks report PASSED (hpxproj.sh).
-	timeout 30m ds9 -title DS9Test -prefs auto recovery no &
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-}
+#!/bin/bash
+. "$(dirname "$0")/iolib.sh"
 
 # Regression test for tiled-compression decoding of "edge" tiles, i.e.
 # tiles whose actual pixel extent is smaller than ZTILEn because the
@@ -58,6 +41,16 @@ dumptruth char
 dumptruth short
 dumptruth float
 
+# An empty truth matches an empty readback: if ds9 is not answering,
+# every fixture would "pass". Each truth must hold the 112x112 pixels.
+for t in char short float; do
+    nv=`wc -w < ${t}.truth.out | tr -d ' '`
+    if [ "$nv" -lt 12544 ]; then
+	echo " ${t}.fits truth dump has $nv values, want 12544 FAILED"
+	fail=1
+    fi
+done
+
 for f in $where/*.fits.fz
 do
     base=`basename $f .fits.fz`
@@ -81,10 +74,11 @@ done
 
 rm -f char.truth.out short.truth.out float.truth.out
 
-xpaset -p DS9Test quit
+StopDS9
 
 if [ $fail = "0" ]; then
     echo "PASSED"
+    exit 0
 else
     echo "FAILED"
     exit 1

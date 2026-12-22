@@ -1,67 +1,125 @@
-KillIt () {
-    i=1
-    while [ "$i" -le 10 ]; do
-      sleep 1
-      if [ `xpaaccess DS9Test` = yes ]; then
-	  if [ $slow = "1" ]; then
-	      sleep 1
-	  fi
-	  xpaset -p DS9Test quit
-	  break
-      fi
+#!/bin/bash
+# photo.sh [slow] [command|stdin|export|xpa|xpastdin|xpastdout|avm]
+#
+# Photo formats (gif, tiff, jpeg, png) into plain, rgb and 3d frames, by
+# every route, plus AVM (WCS from Astronomy Visualization Metadata). Each
+# case passes or fails (iolib.sh).
+#
+# Content (ioprobe.tcl): every load of the same rose.<format> must hold
+# the same pixels, whatever the route and whether the frame is plain or
+# 3d (an RGB frame is its own key: it keeps the channels). -photo of
+# rose.tiff must match -tiff. An export writes the *displayed* image
+# (scaled and colour-mapped), not the pixel values, so no round trip is
+# compared with the original; only xpaget's tiff and png of the same frame
+# must reload alike. (The export phase chains -- each export is of the
+# previous reload -- so it gets the size check alone.)
 
-      i=`expr $i + 1`
-    done
+. "$(dirname "$0")/iolib.sh"
+
+sl () { [ "$slow" = "1" ] && echo "-sleep 1"; }
+
+# pkey <format> <probe>: the content key; an RGB frame's probe (per
+# channel) is a key of its own
+pkey () {
+    case "$2" in red\[*) echo "$1 rgb" ;; *) echo "$1" ;; esac
 }
 
+# same <label> <format> <probe>
+same () {
+    if probe_match "$(pkey $2 "$3")" "$3"; then ok "$1"; else bad "$1: $MSG"; fi
+}
+
+# CmdLoad <ds9 args>: a one-shot command-line load; stdin passes through
+CmdLoad () {
+    local fmt p
+    if ds9_cmdline "$@" -sleep .1 $(sl); then
+	fmt=$(echo "$*" | grep -oE -- '-(gif|tiff|jpeg|png|photo)' | head -1)
+	fmt=${fmt#-}; [ "$fmt" = photo ] && fmt=tiff
+	same "$*" $fmt "$(echo "$RUN_PROBES" | head -1)"
+    else
+	bad "$*: $MSG"
+    fi
+}
+
+# DoXPA <label> <format> <file>
 DoXPA () {
-    echo "$1"
-    xpaset -p DS9Test $2 $3
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
+    if xpa_load $2 $3; then same "$1 $2" $2 "$(xpa_probe)"; else bad "$1 $2: $MSG"; fi
+    [ "$slow" = "1" ] && sleep 1
+    xpaset -p $T frame clear
 }
 
+# DoXPAStdin <label> <format> <file>
 DoXPAStdin () {
-    echo "$1"
-    cat $3 | xpaset DS9Test $2
-    if [ $slow = "1" ]; then
-	sleep 1
-    fi
-    xpaset -p DS9Test frame clear
+    if xpa_load -stdin $3 $2; then same "$1 $2" $2 "$(xpa_probe)"; else bad "$1 $2: $MSG"; fi
+    [ "$slow" = "1" ] && sleep 1
+    xpaset -p $T frame clear
 }
 
+# DoXPAStdout <frame type> <format>: xpaget the current frame as <format>,
+# reload it into a new frame: same size; the tiff and png of one frame
+# reload alike
 DoXPAStdout () {
-    echo "..  $2"
-    xpaset -p DS9Test tile
-    xpaget DS9Test $2 > foo.$2
-    xpaset -p DS9Test frame new $1
-    xpaset -p DS9Test $2 foo.$2
-    if [ $slow = "1" ]; then
-	sleep 1
+    local orig rc
+    rm -f foo.$2
+    xpaset -p $T tile
+    orig=$(cursize)
+    xpaget $T $2 > foo.$2
+    rc=$?
+    if [ $rc != 0 -o ! -s foo.$2 ]; then
+	bad "$1 $2: xpaget $2 returned nothing (rc $rc)"
+	return
     fi
-    xpaset -p DS9Test frame delete
+    xpaset -p $T frame new $1
+    if ! xpa_load $2 foo.$2; then
+	bad "$1 $2: reload: $MSG"
+    elif [ "$LOADED_SIZE" != "$orig" ]; then
+	bad "$1 $2: reloaded size '$LOADED_SIZE', original '$orig'"
+    else
+	case $2 in
+	    tiff|png)
+		if probe_match "xpaget ${1:-base}" "$(xpa_probe)"; then ok "$1 $2"
+		else bad "$1 $2: lossless exports of one frame differ: $MSG"; fi ;;
+	    *) ok "$1 $2" ;;
+	esac
+    fi
+    [ "$slow" = "1" ] && sleep 1
+    xpaset -p $T frame delete
 }
 
+# initit <label>; testit <frame type> <format> [options] (repeated);
+# doit <frame setup>: one ds9 run that loads rose.tiff, then for each
+# testit exports it and reloads the export into a new frame. Every frame
+# must hold an image, all the same size. (The old testit's trailing
+# `-frame delete' is gone: it hid each reloaded frame.)
 initit () {
-    echo "Testing $1"
-    unset opt
+    label=$1
+    echo "$1"
+    opt=
+    ntest=0
 }
 
 testit () {
-    echo "$2"
     opt="$opt -export $2 foo.$2 $3 -sleep .1"
-    opt="$opt -frame new $1 foo.$2"
-    if [ $slow = "1" ]; then
-	opt="$opt -sleep 1"
-    fi
-    opt="$opt -frame delete -sleep .1"
+    opt="$opt -frame new $1 foo.$2 $(sl)"
+    ntest=$((ntest+1))
 }
 
 doit () {
-    eval ds9 -title DS9Test -prefs auto recovery no -tile $1 -tiff photo/rose.tiff "$opt" -exit
-    echo "PASSED"
+    if ! eval ds9_cmdline -tile $1 -tiff photo/rose.tiff "$opt"; then
+	bad "$label: $MSG"
+    elif [ "$RUN_NONEMPTY" != $((ntest+1)) ]; then
+	bad "$label: want $((ntest+1)) frames with an image, got $RUN_NONEMPTY ($RUN_SIZES)"
+    elif [ -n "$(echo "$RUN_SIZES" | tr ',' '\n' | sort -u | sed 1d)" ]; then
+	bad "$label: reloaded size differs: $RUN_SIZES"
+    else
+	local first
+	first=$(echo "$RUN_PROBES" | sed -n 1p)
+	if ! probe_match "$(pkey tiff "$first")" "$first"; then
+	    bad "$label: original: $MSG"
+	else
+	    ok "$label ($ntest exports)"
+	fi
+    fi
 }
 
 # AVM: the ICRS position of image pixels in photo/avm*, as printed by
@@ -140,24 +198,6 @@ AVMLoad () {
     xpaset -p DS9Test $2 $3
 }
 
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test -prefs auto recovery no &
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-    sleep 1
-}
-
 # slow down?
 slow=0
 if [ "$1" = "slow" ]; then
@@ -171,119 +211,92 @@ echo "*** photo.sh ***"
 # Command Line
 
 if [ "$1" = "command" -o  -z "$1" ]; then
-echo "Testing Command Line File"
+phase_begin "Command Line File"
 
 echo ".. base"
 echo "..  gif"
-ds9 -title DS9Test -prefs auto recovery no -gif photo/rose.gif &
-KillIt
+CmdLoad -gif photo/rose.gif
 echo "..  tiff"
-ds9 -title DS9Test -prefs auto recovery no -tiff photo/rose.tiff &
-KillIt
+CmdLoad -tiff photo/rose.tiff
 echo "..  jpeg"
-ds9 -title DS9Test -prefs auto recovery no -jpeg photo/rose.jpeg &
-KillIt
+CmdLoad -jpeg photo/rose.jpeg
 echo "..  png"
-ds9 -title DS9Test -prefs auto recovery no -png photo/rose.png &
-KillIt
+CmdLoad -png photo/rose.png
 echo ".. # backward compatibility"
 echo "..  -photo"
-ds9 -title DS9Test -prefs auto recovery no -photo photo/rose.tiff &
-KillIt
+CmdLoad -photo photo/rose.tiff
 
 echo ".. rgb"
 echo "..  gif"
-ds9 -title DS9Test -prefs auto recovery no -rgb -gif photo/rose.gif &
-KillIt
+CmdLoad -rgb -gif photo/rose.gif
 echo "..  tiff"
-ds9 -title DS9Test -prefs auto recovery no -rgb -tiff photo/rose.tiff &
-KillIt
+CmdLoad -rgb -tiff photo/rose.tiff
 echo "..  jpeg"
-ds9 -title DS9Test -prefs auto recovery no -rgb -jpeg photo/rose.jpeg &
-KillIt
+CmdLoad -rgb -jpeg photo/rose.jpeg
 echo "..  png"
-ds9 -title DS9Test -prefs auto recovery no -rgb -png photo/rose.png &
-KillIt
+CmdLoad -rgb -png photo/rose.png
 echo ".. # backward compatibility"
 echo "..  -photo"
-ds9 -title DS9Test -prefs auto recovery no -rgb -photo photo/rose.tiff &
-KillIt
+CmdLoad -rgb -photo photo/rose.tiff
 
 echo ".. 3d"
 echo "..  gif"
-ds9 -title DS9Test -prefs auto recovery no -3d -gif photo/rose.gif &
-KillIt
+CmdLoad -3d -gif photo/rose.gif
 echo "..  tiff"
-ds9 -title DS9Test -prefs auto recovery no -3d -tiff photo/rose.tiff &
-KillIt
+CmdLoad -3d -tiff photo/rose.tiff
 echo "..  jpeg"
-ds9 -title DS9Test -prefs auto recovery no -3d -jpeg photo/rose.jpeg &
-KillIt
+CmdLoad -3d -jpeg photo/rose.jpeg
 echo "..  png"
-ds9 -title DS9Test -prefs auto recovery no -3d -png photo/rose.png &
-KillIt
+CmdLoad -3d -png photo/rose.png
 echo ".. # backward compatibility"
 echo "..  -photo"
-ds9 -title DS9Test -prefs auto recovery no -3d -photo photo/rose.tiff &
-KillIt
+CmdLoad -3d -photo photo/rose.tiff
 
-echo "PASSED"
+phase_end
 fi
 
 # Stdin
 
 if [ "$1" = "stdin" -o  -z "$1" ]; then
-echo "Testing Command Stdin"
+phase_begin "Command Stdin"
 
 echo ".. base"
 echo "..  gif"
-cat photo/rose.gif | ds9 -title DS9Test -prefs auto recovery no -gif - &
-KillIt
+CmdLoad -gif - < photo/rose.gif
 echo "..  tiff"
-cat photo/rose.tiff | ds9 -title DS9Test -prefs auto recovery no -tiff - &
-KillIt
+CmdLoad -tiff - < photo/rose.tiff
 echo "..  jpeg"
-cat photo/rose.jpeg | ds9 -title DS9Test -prefs auto recovery no -jpeg - &
-KillIt
+CmdLoad -jpeg - < photo/rose.jpeg
 echo "..  png"
-cat photo/rose.png | ds9 -title DS9Test -prefs auto recovery no -png - &
-KillIt
+CmdLoad -png - < photo/rose.png
 
 echo ".. rgb"
 echo "..  gif"
-cat photo/rose.gif | ds9 -title DS9Test -prefs auto recovery no -rgb -gif - &
-KillIt
+CmdLoad -rgb -gif - < photo/rose.gif
 echo "..  tiff"
-cat photo/rose.tiff | ds9 -title DS9Test -prefs auto recovery no -rgb -tiff - &
-KillIt
+CmdLoad -rgb -tiff - < photo/rose.tiff
 echo "..  jpeg"
-cat photo/rose.jpeg | ds9 -title DS9Test -prefs auto recovery no -rgb -jpeg - &
-KillIt
+CmdLoad -rgb -jpeg - < photo/rose.jpeg
 echo "..  png"
-cat photo/rose.png | ds9 -title DS9Test -prefs auto recovery no -rgb -png - &
-KillIt
+CmdLoad -rgb -png - < photo/rose.png
 
 echo ".. 3d"
 echo "..  gif"
-cat photo/rose.gif | ds9 -title DS9Test -prefs auto recovery no -3d -gif - &
-KillIt
+CmdLoad -3d -gif - < photo/rose.gif
 echo "..  tiff"
-cat photo/rose.tiff | ds9 -title DS9Test -prefs auto recovery no -3d -tiff - &
-KillIt
+CmdLoad -3d -tiff - < photo/rose.tiff
 echo "..  jpeg"
-cat photo/rose.jpeg | ds9 -title DS9Test -prefs auto recovery no -3d -jpeg - &
-KillIt
+CmdLoad -3d -jpeg - < photo/rose.jpeg
 echo "..  png"
-cat photo/rose.png | ds9 -title DS9Test -prefs auto recovery no -3d -png - &
-KillIt
+CmdLoad -3d -png - < photo/rose.png
 
-echo "PASSED"
+phase_end
 fi
 
 # export
 
 if [ "$1" = "export" -o -z "$1" ]; then
-echo "Testing Command export"
+phase_begin "Command export"
 
 initit ".. base"
 testit "" gif
@@ -302,12 +315,12 @@ testit rgb jpeg
 testit rgb jpeg 100
 testit rgb png
 doit "-frame delete -rgb"
-
+phase_end
 fi
 
 # XPA File
 if [ "$1" = "xpa" -o  -z "$1" ]; then
-echo "Testing XPA File"
+phase_begin "XPA File"
 
 StartDS9
 
@@ -331,13 +344,13 @@ DoXPA "..  jpeg" jpeg photo/rose.jpeg
 DoXPA "..  tiff" tiff photo/rose.tiff
 DoXPA "..  png" png photo/rose.png
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 # XPA stdin
 if [ "$1" = "xpastdin" -o  -z "$1" ]; then
-echo "Testing XPA Stdin"
+phase_begin "XPA Stdin"
 
 StartDS9
 
@@ -361,13 +374,13 @@ DoXPAStdin "..  jpeg" jpeg photo/rose.jpeg
 DoXPAStdin "..  tiff" tiff photo/rose.tiff
 DoXPAStdin "..  png" png photo/rose.png
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 # XPA stdout
 if [ "$1" = "xpastdout" -o  -z "$1" ]; then
-echo "Testing XPA Stdout"
+phase_begin "XPA Stdout"
 
 StartDS9
 
@@ -388,13 +401,13 @@ DoXPAStdout rgb jpeg
 DoXPAStdout rgb tiff
 DoXPAStdout rgb png
 
-xpaset -p DS9Test quit
-echo "PASSED"
+StopDS9
+phase_end
 fi
 
 # AVM: WCS from Astronomy Visualization Metadata
 if [ "$1" = "avm" -o  -z "$1" ]; then
-echo "Testing AVM"
+phase_begin "AVM"
 rm -f avm.failed
 
 StartDS9
@@ -449,6 +462,7 @@ QuitDS9
 
 if [ -f avm.failed ]; then
     echo "FAILED"
+    bad "AVM: $(sort -u avm.failed | tr '\n' ' ')"
 else
     echo "PASSED"
 fi
@@ -457,3 +471,4 @@ fi
 
 rm -f foo.*
 echo "DONE"
+finish
