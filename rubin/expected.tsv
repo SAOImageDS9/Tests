@@ -1,0 +1,90 @@
+# file	hdu	check	expected  (make_rubin_fixtures.py)
+visit_image	IMAGE	size	256 250
+visit_image	IMAGE	bitpix	-32
+visit_image	IMAGE	value 1 1	-18.510839462280273
+visit_image	IMAGE	value 256 1	39.632957458496094
+visit_image	IMAGE	value 1 250	3.1216673851013184
+visit_image	IMAGE	value 256 250	-49.85410690307617
+visit_image	IMAGE	value 128 125	17.214460372924805
+visit_image	IMAGE	value 101 121	-3.171691417694092
+visit_image	IMAGE	value 102 121	-8.126617431640625
+visit_image	MASK	size	256 250
+visit_image	MASK	bitpix	32
+visit_image	MASK	value 1 1	0
+visit_image	MASK	value 256 1	0
+visit_image	MASK	value 1 250	32768
+visit_image	MASK	value 256 250	0
+visit_image	MASK	value 128 125	0
+visit_image	MASK	value 101 121	0
+visit_image	MASK	value 102 121	32
+visit_image	VARIANCE	size	256 250
+visit_image	VARIANCE	bitpix	-32
+visit_image	VARIANCE	value 1 1	480.8885192871094
+visit_image	VARIANCE	value 256 1	509.8238830566406
+visit_image	VARIANCE	value 1 250	487.1506652832031
+visit_image	VARIANCE	value 256 250	489.17364501953125
+visit_image	VARIANCE	value 128 125	499.2530822753906
+visit_image	VARIANCE	value 101 121	486.8546142578125
+visit_image	VARIANCE	value 102 121	484.9730224609375
+visit_image	IMAGE	icrs 1 1	150.536043967 1.488700586
+visit_image	IMAGE	physical 1 1	6 5
+visit_image	IMAGE	wcsa 1 1	5 4
+visit_image	IMAGE	icrs 128 125	150.538116161 1.498342100
+visit_image	IMAGE	physical 128 125	133 129
+visit_image	IMAGE	wcsa 128 125	132 128
+visit_image	IMAGE	icrs 256 250	150.540205926 1.508060594
+visit_image	IMAGE	physical 256 250	261 254
+visit_image	IMAGE	wcsa 256 250	260 253
+template_coadd	IMAGE	size	256 250
+template_coadd	IMAGE	bitpix	-32
+template_coadd	IMAGE	value 1 1	-2.6144556999206543
+template_coadd	IMAGE	value 256 1	-5.286890029907227
+template_coadd	IMAGE	value 1 250	3.0178611278533936
+template_coadd	IMAGE	value 256 250	1.7579684257507324
+template_coadd	IMAGE	value 128 125	-0.5592862367630005
+template_coadd	IMAGE	value 101 121	3.3450233936309814
+template_coadd	IMAGE	value 102 121	2.7681899070739746
+template_coadd	MASK	size	256 250
+template_coadd	MASK	bitpix	32
+template_coadd	MASK	value 1 1	0
+template_coadd	MASK	value 256 1	0
+template_coadd	MASK	value 1 250	0
+template_coadd	MASK	value 256 250	270336
+template_coadd	MASK	value 128 125	10240
+template_coadd	MASK	value 101 121	0
+template_coadd	MASK	value 102 121	32
+template_coadd	VARIANCE	size	256 250
+template_coadd	VARIANCE	bitpix	-32
+template_coadd	VARIANCE	value 1 1	9.354476928710938
+template_coadd	VARIANCE	value 256 1	9.460151672363281
+template_coadd	VARIANCE	value 1 250	10.525359153747559
+template_coadd	VARIANCE	value 256 250	10.24488639831543
+template_coadd	VARIANCE	value 128 125	10.12099552154541
+template_coadd	VARIANCE	value 101 121	10.322379112243652
+template_coadd	VARIANCE	value 102 121	10.278321266174316
+template_coadd	IMAGE	icrs 1 1	150.589481609 2.056646767
+template_coadd	IMAGE	physical 1 1	8856 11855
+template_coadd	IMAGE	wcsa 1 1	8855 11854
+template_coadd	IMAGE	icrs 128 125	150.582423350 2.063536971
+template_coadd	IMAGE	physical 128 125	8983 11979
+template_coadd	IMAGE	wcsa 128 125	8982 11978
+template_coadd	IMAGE	icrs 256 250	150.575309438 2.070482724
+template_coadd	IMAGE	physical 256 250	9111 12104
+template_coadd	IMAGE	wcsa 256 250	9110 12103
+latiss	Segment10	size	576 2048
+latiss	Segment10	value 1 1	14879
+latiss	Segment11	size	576 2048
+latiss	Segment11	value 1 1	14970
+latiss	Segment01	size	576 2048
+latiss	Segment01	value 1 1	14975
+latiss	Segment00	size	576 2048
+latiss	Segment00	value 1 1	14940
+latiss	mosaic	detector 1 1	14813
+latiss	mosaic	detector 100 100	14820
+latiss	mosaic	detector 509 1000	14877
+latiss	mosaic	detector 510 1000	13769
+latiss	mosaic	detector 300 2000	14823
+latiss	mosaic	detector 300 2001	14991
+latiss	mosaic	detector 605 3880	175977
+latiss	mosaic	detector 1018 4000	14975
+latiss	mosaic	detector 1018 1	14970
