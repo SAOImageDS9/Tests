@@ -1,3 +1,5 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 echo
 echo "*** vo.sh ***"
 
@@ -19,21 +21,7 @@ export DS9_TEST_LOG
 rm -f "$DS9_TEST_LOG"
 
 echo "Starting DS9..."
-if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -prefs auto recovery no &
-
-    i=1
-    while [ "$i" -le 10 ]
-	do
-	sleep 2
-	if [ `xpaaccess DS9Test` = yes ]; then
-	    break
-	fi
-
-	i=`expr $i + 1`
-    done
-fi
-
+StartDS9
 xpaset -p DS9Test source "$(towin "$PWD")/aux/autodialog.tcl"
 
 doit () {
@@ -140,13 +128,13 @@ doit () {
 	energyfilter timefilter columnfilter sherpa lcurve powspec efold
     do
 	if ! grep -qxF "DIALOG wait: ${pp}_par" "$DS9_TEST_LOG" 2>/dev/null; then
-	    echo "FAILED: missing ${pp}_par dialog"
+	    bad "missing ${pp}_par dialog"
 	    failed=1
 	fi
     done
     if grep "^DIALOG message:" "$DS9_TEST_LOG" 2>/dev/null | \
 	grep -vxF "DIALOG message: Unable to connect directly: using Web Proxy"; then
-	echo "FAILED: unexpected message above"
+	bad "unexpected message above"
 	failed=1
     fi
     rm -f "$DS9_TEST_LOG"

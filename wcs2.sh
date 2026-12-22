@@ -1,22 +1,10 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 echo
 echo "*** wcs2.sh ***"
 
 echo "Starting DS9..."
-if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -prefs auto recovery no &
-
-    i=1
-    while [ "$i" -le 10 ]
-	do
-	sleep 2
-	if [ `xpaaccess DS9Test` = yes ]; then
-	    break
-	fi
-
-	i=`expr $i + 1`
-    done
-fi
-
+StartDS9
 testit () {
     echo "Testing $1"
     xpaset -p DS9Test fits $1

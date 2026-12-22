@@ -2,13 +2,52 @@
 #  Smithsonian Astrophysical Observatory, Cambridge, MA, USA
 #  For conditions of distribution and use, see copyright notice in "copyright"
 
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/xmlrpc.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/sampclient.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/library/utilshare.tcl
+# The SAMP client is ds9's own (ds9/library and ds9/parsers in the ds9
+# source tree). Find that tree, first match wins:
+#   1. $DS9_SRC
+#   2. the directory above this script (Tests/ checked out inside ds9)
+#   3. the directory above the ds9 found on PATH (a build's bin/ds9)
+# Kept to Tcl 8.5: samp.sh runs whatever tclsh is on PATH.
+proc SAMPFindSrc {} {
+    global env
+    set tried {}
+    set cands {}
+    if {[info exists env(DS9_SRC)] && $env(DS9_SRC) ne {}} {
+	lappend cands "\$DS9_SRC" $env(DS9_SRC)
+    }
+    lappend cands {script} \
+	[file dirname [file dirname [file normalize [info script]]]]
+    set exe [lindex [auto_execok ds9] 0]
+    if {$exe ne {}} {
+	# follow symlinks to the real binary, e.g. ~/bin/ds9 -> build/bin/ds9
+	set exe [file normalize $exe]
+	for {set ii 0} {$ii<10 && [file type $exe] eq {link}} {incr ii} {
+	    set exe [file normalize \
+		[file join [file dirname $exe] [file readlink $exe]]]
+	}
+	lappend cands "ds9 on PATH" [file dirname [file dirname $exe]]
+    }
+    foreach {how dir} $cands {
+	if {[file readable [file join $dir ds9 library sampclient.tcl]]} {
+	    return $dir
+	}
+	lappend tried "  $how: $dir"
+    }
+    puts stderr "samp.tcl: can't find the ds9 source (ds9/library/sampclient.tcl).\nTried:\n[join $tried \n]\nSet DS9_SRC to the ds9 source tree."
+    exit 2
+}
 
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpclex.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpcparser.tab.tcl
-source /Users/glotfeltyk/DS9/ds9_8.9.0b1/ds9/parsers/xmlrpcparser.tcl
+set ds9src [SAMPFindSrc]
+# samp.sh asks once, before starting ds9, where the client comes from
+if {[info exists env(SAMP_FINDSRC_ONLY)]} {
+    puts $ds9src
+    exit 0
+}
+foreach ff {library/xmlrpc.tcl library/sampclient.tcl library/utilshare.tcl
+    parsers/xmlrpclex.tcl parsers/xmlrpcparser.tab.tcl
+    parsers/xmlrpcparser.tcl} {
+    source [file join $ds9src ds9 $ff]
+}
 
 proc SAMPConnect {} {
     global debug
@@ -141,6 +180,43 @@ proc SAMPSendDS9 {proc mtype url cmd id} {
     SAMPSend $proc $params rr
 }
 
+# Reply checking: every set/get sent with call/callAll must come back
+# samp.ok. The response is parsed here on its way to sampclient's own
+# handler (which prints it); anything else -- samp.error, samp.warning,
+# or no response at all -- is written to $env(SAMP_FAIL_FILE), one line
+# a command, and the run exits 123 (unless a timeout already gave 124).
+rename samp.client.receiveResponse SAMPOrigReceiveResponse
+proc samp.client.receiveResponse {rpc} {
+    global lastreply
+
+    xmlrpcParams2List $rpc args
+    set status {}
+    set error {}
+    foreach mm [lindex $args 3] {
+	foreach {key val} $mm {
+	    switch -- $key {
+		samp.status {set status $val}
+		samp.error {set error [lindex $val 1]}
+	    }
+	}
+    }
+    set lastreply [list $status $error]
+    return [SAMPOrigReceiveResponse $rpc]
+}
+
+proc ReplyFail {cmd why} {
+    global env
+    global replyfails
+
+    incr replyfails
+    puts stderr "\nSAMP-Test: FAILED: $cmd: $why"
+    if {[info exists env(SAMP_FAIL_FILE)] && \
+	    ![catch {open $env(SAMP_FAIL_FILE) a} ch]} {
+	puts $ch "$cmd: $why"
+	close $ch
+    }
+}
+
 proc SAMPError {message} {
     puts stderr $message
 }
@@ -242,6 +318,42 @@ proc WatchdogExpired {} {
     set watchdog(id) [after 100 WatchdogExpired]
 }
 
+# send, then check the response (call and callAll only: notify gets none,
+# and callAndWait's comes back inside SAMPSend)
+proc CheckedSend {proc mtype url params id cmd} {
+    global lastreply
+    global watchdog
+
+    set lastreply {}
+    set timeouts $watchdog(count)
+    SAMPSendDS9 $proc $mtype $url $params $id
+    # a get is always sent as a call (SAMPSendDS9), so it always has one
+    if {$mtype == {ds9.get}} {
+	switch $proc {samp.hub.notify - samp.hub.notifyAll {set proc samp.hub.call}}
+    }
+    switch $proc {
+	samp.hub.call -
+	samp.hub.callAll {}
+	default {return}
+    }
+    # ds9 is the hub, and it is gone before it can answer a quit
+    if {$mtype == {ds9.set} && [lindex $params 0] in {quit exit}} {
+	return
+    }
+    # a timeout has been reported already
+    if {$watchdog(count) != $timeouts} {
+	return
+    }
+    if {$lastreply == {}} {
+	ReplyFail $cmd "no response"
+	return
+    }
+    lassign $lastreply status error
+    if {$status != {samp.ok}} {
+	ReplyFail $cmd [string trim "$status $error"]
+    }
+}
+
 proc prompt {proc block cmd id} {
     global samp
 
@@ -272,8 +384,9 @@ proc prompt {proc block cmd id} {
 
 	    if {[lsearch [SAMPGetAppsSubscriptions $mtype] $id]<0} {
 		puts {SAMP-Test: subscription ds9.set not found}
+		ReplyFail $cmd "ds9 has no ds9.set subscription"
 	    } else {
-		SAMPSendDS9 $proc $mtype $url $params $id
+		CheckedSend $proc $mtype $url $params $id $cmd
 	    }
 	}
 	get {
@@ -282,8 +395,9 @@ proc prompt {proc block cmd id} {
 
 	    if {[lsearch [SAMPGetAppsSubscriptions $mtype] $id]<0} {
 		puts {SAMP-Test: subscription ds9.get not found}
+		ReplyFail $cmd "ds9 has no ds9.get subscription"
 	    } else {
-		SAMPSendDS9 $proc $mtype {} $params $id
+		CheckedSend $proc $mtype {} $params $id $cmd
 	    }
 	}
 
@@ -365,6 +479,7 @@ set watchdog(count) 0
 set watchdog(streak) 0
 set watchdog(max) 3
 WatchdogLoadStreak
+set replyfails 0
 
 foreach arg $argv {
     switch $arg {
@@ -415,6 +530,9 @@ if {$block} {
 	    WatchdogSaveStreak
 	    if {$watchdog(count)} {
 		exit 124
+	    }
+	    if {$replyfails} {
+		exit 123
 	    }
 	    exit
 	}

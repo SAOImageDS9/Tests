@@ -1,3 +1,5 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 testit () {
     echo "Test $1 $2 $3 $4 $5"
     xpaset -p DS9Test regions format $1
@@ -16,7 +18,7 @@ testit () {
     then
 	echo "PASSED"
     else
-        echo "FAILED"
+        bad "regions3d $1 $2 $3 $4 $5: saved file differs"
 	echo "$o"
     fi
     rm -f ${5}.out
@@ -40,7 +42,7 @@ testit2 () {
     then
 	echo "PASSED"
     else
-        echo "FAILED"
+        bad "regions3d $1 $2 $3 $4 $5: saved file differs"
 	echo "$o"
     fi
     rm -f ${5}.out
@@ -71,22 +73,7 @@ echo
 echo "*** regions3d.sh ***"
 
 echo "Starting DS9..."
-if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -prefs auto recovery no -3d -3d vp 45 30&
-
-    i=1
-    while [ "$i" -le 10 ]
-    do
-        sleep 2
-        if [ `xpaaccess DS9Test` = yes ]
-        then
-	    break
-        fi
-
-        i=`expr $i + 1`
-    done
-    sleep 1
-fi
+StartDS9 -3d -3d vp 45 30
 
 echo "Loading Data..."
 xpaset -p DS9Test fits fits/img.fits

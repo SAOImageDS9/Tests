@@ -1,31 +1,21 @@
 
 echo "SAMP Tests"
 
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
+
+# samp.tcl drives ds9 with ds9's own SAMP client from the ds9 source tree:
+# $DS9_SRC, else the directory above Tests/, else above the ds9 on PATH.
+# Find it once here, so a missing tree is one clear error, not one per section.
+cd "$(dirname "$0")" || exit 2
+ds9src=$(SAMP_FINDSRC_ONLY=1 tclsh samp.tcl) || exit 2
+echo "SAMP client from $ds9src/ds9"
+
+# iolib's StartDS9: refuses a stray DS9Test, waits until ds9 is ready,
+# keeps ds9's output off this script's (a caller reading it would
+# otherwise wait for ds9 to exit), and stops ds9 when the script ends
 startit () {
-    # one already running (a single-section run leaves it up): use it,
-    # rather than a second DS9Test that fights it for ~/DS9Test.auto
-    # and the SAMP hub
-    if test "`xpaaccess DS9Test`" = "yes"; then
-	echo "Using the running DS9Test"
-	return
-    fi
-    echo "Starting DS9..."
-    echo "ds9 -title DS9Test -prefs auto recovery no -debug $samp -debug $samphub -zscale"
-    ds9 -title DS9Test -prefs auto recovery no -debug $samp -debug $samphub -zscale&
-    #~ echo "click return to start"
-    #~ read
-    i=1
-    while test $i -lt 20
-    do
-      sleep 2
-      if test `xpaaccess DS9Test` = "yes"
-      then
-          break
-      fi
-      i=`expr $i + 1`
-    done
-
-
+    StartDS9 ${samp:+-debug $samp} ${samphub:+-debug $samphub} -zscale
 }
 
 # each test starts from a clean slate with just fits/img.fits loaded,
@@ -57,27 +47,37 @@ testit () {
     tclsh samp.tcl $debug block $msg < samp/${1}.samp
     )
     rr=$?
+    # replies other than samp.ok (samp.tcl, exit 123), one line each
+    if [ -s $SAMP_FAIL_FILE ]; then
+	while read -r line; do
+	    bad "$1: $line"
+	done < $SAMP_FAIL_FILE
+	: > $SAMP_FAIL_FILE
+    fi
     # on 125 leave ds9 as is for inspection
     if [ "$1" != "exit" -a $rr -ne 125 ]; then
 	endtest
     fi
     case $rr in
+	123)
+	    echo "FAILED: $1: ds9 did not reply samp.ok (above)"
+	    return
+	    ;;
 	124)
-	    echo "FAILED: $1 had timeouts"
-	    failed="$failed $1"
+	    bad "$1 had timeouts"
 	    return
 	    ;;
 	125)
 	    # too many consecutive timeouts, ds9 is likely wedged, so
 	    # stop here and leave it running for inspection
-	    echo "FAILED: $1 had timeouts, giving up"
-	    echo "Timeouts in:$failed $1"
-	    echo "stop ds9 with: xpaset -p DS9Test exit"
+	    bad "$1 had timeouts; ds9 is likely wedged, giving up"
 	    rm -f $SAMP_STREAK_FILE
-	    exit 1
+	    finish
 	    ;;
+	0)  ;;
+	*)  bad "$1: samp.tcl exited $rr" ; return ;;
     esac
-    echo "PASSED"
+    ok "$1"
 }
 
 doit () {
@@ -119,6 +119,9 @@ esac
 # consecutive timeout count, shared across samp.tcl runs
 SAMP_STREAK_FILE=foo.streak
 export SAMP_STREAK_FILE
+SAMP_FAIL_FILE=$W/samp.failed
+export SAMP_FAIL_FILE
+: > $SAMP_FAIL_FILE
 rm -f $SAMP_STREAK_FILE
 
 startit
@@ -267,8 +270,4 @@ doit "$1" exit
 
 rm -rf foo.*
 
-if [ -n "$failed" ]; then
-    echo
-    echo "Timeouts in:$failed"
-    exit 1
-fi
+finish

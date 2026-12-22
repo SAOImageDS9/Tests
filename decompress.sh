@@ -29,19 +29,21 @@ if command -v cygpath > /dev/null 2>&1; then
 fi
 
 launch() {
-    $X -p $D exit 2>/dev/null
+    xpaset -p $D exit 2>/dev/null   # nothing to stop is fine
     for i in $(seq 1 300); do xpaaccess $D 2>/dev/null | grep -q yes || break; sleep 0.1; done
     (nohup ds9 -title $D -prefs auto recovery no "$@" > $O/ds9.log 2>&1 &)
     for i in $(seq 1 600); do xpaaccess $D 2>/dev/null | grep -q yes && break; sleep 0.1; done
 }
 quit() {
-    $X -p $D exit 2>/dev/null
+    xpaset -p $D exit 2>/dev/null   # nothing to stop is fine
     for i in $(seq 1 300); do xpaaccess $D 2>/dev/null | grep -q yes || break; sleep 0.1; done
 }
 
 pass=0; fail=0
 ok()  { echo "PASSED $1"; pass=$((pass+1)); }
 bad() { echo "FAILED $1"; echo "       got: $2"; fail=$((fail+1)); }
+. "$(dirname "$0")/xpastrict.sh"   # X/G: every xpaset/xpaget must succeed
+X=xs; G=xg
 eq()  { [[ "$2" == "$3" ]] && ok "$1" || bad "$1" "[$2] expected [$3]"; }
 ne()  { [[ "$2" != "$3" ]] && ok "$1" || bad "$1" "both [$2]"; }
 has() { [[ "$2" == *"$3"* ]] && ok "$1" || bad "$1" "[$2] lacks [$3]"; }
@@ -120,7 +122,7 @@ else
     echo "SKIPPED file dialog keeps the .gz name (x11 only)"
 fi
 $X -p $D regions deleteall
-has "truncated .gz region errors" "$($X -p $D regions file $F/trunc.reg.gz 2>&1)" "Unable to load compressed region file"
+has "truncated .gz region errors" "$(XPA_EXPECT_FAIL=1 $X -p $D regions file $F/trunc.reg.gz 2>&1)" "Unable to load compressed region file"
 tc 'set errorInfo {}' > /dev/null
 eq "truncated .gz loads nothing" "$($G $D regions -format ds9 | grep -c circle)" "0"
 $X -p $D regions deleteall
@@ -169,10 +171,10 @@ done
 # the table has no sky columns, so the catalog tool complains about
 # making regions; only the rows matter here
 for k in tsv rdb; do
-    $X -p $D catalog import $k $F/t.$k 2>/dev/null
+    xpaset -p $D catalog import $k $F/t.$k 2>/dev/null   # no WCS here: rows load, then "Bad Coordinate mapping"
     plain=$(crows)
     $X -p $D catalog close
-    $X -p $D catalog import $k $F/t.$k.gz 2>/dev/null
+    xpaset -p $D catalog import $k $F/t.$k.gz 2>/dev/null   # no WCS here: rows load, then "Bad Coordinate mapping"
     eq "catalog import $k.gz" "$(crows)" "$plain"
     $X -p $D catalog close
 done
@@ -236,6 +238,7 @@ else
     quit
 fi
 
+xpa_tally
 rm -rf $O
 echo
 echo "decompress.sh: $pass passed, $fail failed"

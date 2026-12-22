@@ -1,22 +1,5 @@
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	# 30m, not a couple of minutes: the bound guards against a wedged
-	# ds9, and a suite that outlives it loses ds9 mid-run, after which
-	# checks that compare two empty readbacks report PASSED (hpxproj.sh).
-	timeout 30m ds9 -title DS9Test -prefs auto recovery no &
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-}
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 
 # Regression test for "Save As -> Pixel Mask" export (Base::savePixelMask in
 # tksao/frame/frsave.C), covering every region shape that actually has an
@@ -160,8 +143,9 @@ doshape epanda epanda.reg \
 doshape bpanda bpanda.reg \
     "20,20,OUT" "20,30,IN" "20,10,OUT"
 
-xpaset -p DS9Test quit
+StopDS9
 
+__xpa_tally   # failed xpaset/xpaget calls are failures too (iolib.sh)
 if [ $fail = "0" ]; then
     echo "PASSED"
 else

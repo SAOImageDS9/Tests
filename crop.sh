@@ -1,36 +1,5 @@
-KillIt () {
-    i=1
-    while [ "$i" -le 10 ]; do
-      sleep 1
-      if [ `xpaaccess DS9Test` = yes ]; then
-	  if [ $slow = "1" ]; then
-	      sleep 1
-	  fi
-	  xpaset -p DS9Test quit
-	  break
-      fi
+. "$(dirname "$0")/iolib.sh"   # load_crop: each load must leave an image cropped as asked
 
-      i=`expr $i + 1`
-    done
-}
-
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	ds9 -title DS9Test -prefs auto recovery no &
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-    sleep 1
-}
 
 # slow down?
 slow=0
@@ -43,39 +12,35 @@ echo
 echo "*** crop.sh ***"
 
 echo "..fits[xmin:xmax,ymin:ymax]"
-ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits[100:300,100:300] &
-KillIt
+load_crop '200 200 201 201 1 1' -zscale fits/img.fits[100:300,100:300]
 
 echo "..fits[*,ymin:ymax]"
-ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits[*,100:300] &
-KillIt
+load_crop '400.5 200 800 201 1 1' -zscale fits/img.fits[*,100:300]
 
 echo "..fits[xmin:xmax,*]"
-ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits[100:300,*] &
-KillIt
+load_crop '200 400.5 201 800 1 1' -zscale fits/img.fits[100:300,*]
 
+# dim@cen must give dim pixels. ds9 crops cen-dim/2..cen+dim/2 (fitsy/parser.Y),
+# which is dim+1 for an even dim: 256@400 gives 257, so these two fail.
 echo "..fits[xdim@xcen,ydim@ycen]"
-ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits[256@400,256@400] &
-KillIt
+load_crop '? ? 256 256 1 1' -zscale fits/img.fits[256@400,256@400]
 
 echo "..fits[dim@xcen@ycen]"
-ds9 -title DS9Test -prefs auto recovery no -zscale fits/img.fits[256@400@400] &
-KillIt
+load_crop '? ? 256 256 1 1' -zscale fits/img.fits[256@400@400]
 
 echo "..fits[xmin:xmax,ymin:ymax,zmin:zmax]"
-ds9 -title DS9Test -prefs auto recovery no -zscale -3d data/3d.fits[100:300,100:300,25:75] -3d vp 45 30&
-KillIt
+load_crop '200 200 201 201 25 75' -zscale -3d data/3d.fits[100:300,100:300,25:75] -3d vp 45 30
 
 echo "..fits[*,*,zmin:zmax]"
-ds9 -title DS9Test -prefs auto recovery no -zscale -3d data/3d.fits[*,*,25:75] -3d vp 45 30&
-KillIt
+load_crop '150.5 150.5 300 300 25 75' -zscale -3d data/3d.fits[*,*,25:75] -3d vp 45 30
 
 echo "..fits[xdim@xcen,ydim@ycen,zdim@zcen]"
-ds9 -title DS9Test -prefs auto recovery no -zscale -3d data/3d.fits[100@150,100@150,25@50] -3d vp 45 30&
-KillIt
+load_crop '? ? 100 100 38 62' -zscale -3d data/3d.fits[100@150,100@150,25@50] -3d vp 45 30
 
+# file.html has no [dim@xcen@ycen@zcen] form. ds9 takes the xy part and
+# leaves the cube uncut (slices 1-91); this records that, not an intent.
 echo "..fits[dim@xcen@ycen@zcen]"
-ds9 -title DS9Test -prefs auto recovery no -zscale -3d data/3d.fits[25@150@150@50] -3d vp 45 30&
-KillIt
+load_crop '150 150 25 25 1 91' -zscale -3d data/3d.fits[25@150@150@50] -3d vp 45 30
 
 echo "DONE"
+finish

@@ -1,3 +1,5 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 echo
 echo "*** analysis.sh ***"
 
@@ -26,23 +28,7 @@ DS9_TEST_SAVE="$tmpdir/ds9test_save.txt"
 export DS9_TEST_OPEN DS9_TEST_SAVE
 
 echo "Starting DS9..."
-if [ `xpaaccess DS9Test` = no ]
-then
-    ds9 -title DS9Test -prefs auto recovery no &
-fi
-
-i=1
-while [ "$i" -le 10 ]
-do
-    sleep 2
-    if [ `xpaaccess DS9Test` = yes ]
-    then
-	break
-    fi
-
-    i=`expr $i + 1`
-done
-
+StartDS9
 xpaset -p DS9Test source "$(towin "$PWD")/aux/autodialog.tcl"
 
 # load default
@@ -238,7 +224,7 @@ fi
 # other message (such as an error) may have popped up
 expect () {
     if ! grep -qxF "$1" "$DS9_TEST_LOG" 2>/dev/null; then
-	echo "FAILED: missing dialog '$1'"
+	bad "missing dialog '$1'"
 	failed=1
     fi
 }
@@ -250,7 +236,7 @@ fi
 if [ "$1" = "dialogs" -o  -z "$1" ]; then
     n=`grep -cxF "DIALOG message: This is a Message" "$DS9_TEST_LOG"`
     if [ "$n" != 4 ]; then
-	echo "FAILED: expected 4 '\$message' dialogs, got $n"
+	bad "expected 4 '\$message' dialogs, got $n"
 	failed=1
     fi
     expect "DIALOG wait: Entry"
@@ -264,7 +250,7 @@ fi
 if grep "^DIALOG message:" "$DS9_TEST_LOG" 2>/dev/null | \
     grep -vxF -e "DIALOG message: This is a Message" \
 	-e "DIALOG message: press x,y,z to test interactive"; then
-    echo "FAILED: unexpected message above"
+    bad "unexpected message above"
     failed=1
 fi
 rm -f "$DS9_TEST_LOG"

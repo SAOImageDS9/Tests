@@ -1,14 +1,12 @@
+. "$(dirname "$0")/iolib.sh"   # run_ds9: each run must get through its command line
 echo
 echo "*** matrix.sh ***"
 
 echo "test panner,center,zoom"
-ds9 -title DS9Test -prefs auto recovery no data/5x5.fits -exit
-echo "PASSED"
+run_ds9 data/5x5.fits
 
 echo "testing DATASEC"
-ds9 -title DS9Test -prefs auto recovery no mosaic/ds9_2amp.fits -exit
-echo "PASSED"
+run_ds9 mosaic/ds9_2amp.fits
 
 echo "Done"
-
-
+finish

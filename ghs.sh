@@ -30,6 +30,8 @@ fi
 pass=0; fail=0
 ok()   { echo "PASSED $1"; pass=$((pass+1)); }
 bad()  { echo "FAILED $1"; echo "       got: $2"; fail=$((fail+1)); }
+. "$(dirname "$0")/xpastrict.sh"   # X/G: every xpaset/xpaget must succeed
+X=xs; G=xg
 eq()   { [[ "$2" == "$3" ]] && ok "$1" || bad "$1" "[$2] expected [$3]"; }
 ne()   { [[ "$2" != "$3" ]] && ok "$1" || bad "$1" "both [$2]"; }
 has()  { [[ "$2" == *"$3"* ]] && ok "$1" || bad "$1" "[$2] lacks [$3]"; }
@@ -48,7 +50,7 @@ snap() { $X -p $D saveimage png $O/$1.png; sha $O/$1.png; }
 xport() { $X -p $D export png $O/$1.png; }
 
 launch() {
-    $X -p $D exit 2>/dev/null
+    xpaset -p $D exit 2>/dev/null   # nothing to stop is fine
     for i in $(seq 1 300); do xpaaccess $D 2>/dev/null | grep -q yes || break; sleep 0.1; done
     (nohup ds9 -title $D -prefs auto recovery no "$@" > $O/ds9.log 2>&1 &)
     for i in $(seq 1 600); do xpaaccess $D 2>/dev/null | grep -q yes && break; sleep 0.1; done
@@ -166,11 +168,11 @@ $X -p $D scale linear
 $X -p $D scale ghs stretch 6
 eq "setting a parameter keeps the scale type" "$($G $D scale)" "linear"
 eq "... but stores the parameter" "$($G $D scale ghs stretch)" "6"
-r=$($X -p $D scale ghs sp foo 2>&1)
+r=$(XPA_EXPECT_FAIL=1 $X -p $D scale ghs sp foo 2>&1)
 has "non-numeric sp rejected" "$r" "parse error"
-r=$($X -p $D scale ghs stretch auto 2>&1)
+r=$(XPA_EXPECT_FAIL=1 $X -p $D scale ghs stretch auto 2>&1)
 has "auto stretch rejected" "$r" "parse error"
-r=$(echo '$::current(frame) colorscale ghs 5 0 foo auto auto' | $X $D tcl 2>&1)
+r=$(echo '$::current(frame) colorscale ghs 5 0 foo auto auto' | XPA_EXPECT_FAIL=1 $X $D tcl 2>&1)
 has "frame command rejects bad value" "$r" "error"
 $X -p $D scale ghs stretch 8
 $X -p $D scale ghs
@@ -378,7 +380,8 @@ $X -p $D scale minmax
 echo "== preferences"
 eq "pscale GHS defaults" "$(tval 'lmap k {stretch intensity sp lp hp} {set ::pscale(ghs,$k)}')" "5 0 auto auto auto"
 
-$X -p $D exit
+xpaset -p $D exit
+xpa_tally
 rm -rf $O
 echo
 echo "$pass passed, $fail failed"

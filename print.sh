@@ -1,28 +1,17 @@
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 echo
 echo "*** print.sh ***"
 
 echo "Starting DS9..."
-if [ `xpaaccess DS9Test` = no ]; then
-    ds9 -title DS9Test -prefs auto recovery no &
-
-    i=1
-    while [ "$i" -le 10 ]
-	do
-	sleep 2
-	if [ `xpaaccess DS9Test` = yes ]; then
-	    break
-	fi
-
-	i=`expr $i + 1`
-    done
-fi
-
+StartDS9
 doit() {
     echo $1
     xpaset -p DS9Test psprint palette $2
     xpaset -p DS9Test psprint level $3
     xpaset -p DS9Test psprint filename ps/ds9-$4-$2-$3.ps
     xpaset -p DS9Test psprint
+    file_is ps/ds9-$4-$2-$3.ps %!PS "$1"
 }
 
 rm -rf ps

@@ -1,22 +1,5 @@
-StartDS9 () {
-    if [ `xpaaccess DS9Test` = no ]; then
-	# 30m, not a couple of minutes: the bound guards against a wedged
-	# ds9, and a suite that outlives it loses ds9 mid-run, after which
-	# checks that compare two empty readbacks report PASSED (hpxproj.sh).
-	timeout 30m ds9 -title DS9Test -prefs auto recovery no &
-
-	i=1
-	while [ "$i" -le 10 ]
-	    do
-	    sleep 2
-	    if [ `xpaaccess DS9Test` = yes ]; then
-		break
-	    fi
-
-	    i=`expr $i + 1`
-	done
-    fi
-}
+. "$(dirname "$0")/iolib.sh"
+XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 
 # Regression test for Composite Region (Region -> Composite Region, and the
 # "&&"/"||" grammar in .reg files) member include/exclude handling and
@@ -130,13 +113,13 @@ shapeparams () {
     esac
 }
 
-# wedgeparams NAME -> sets $W to a single 0-180 degree half-wedge member
+# wedgeparams NAME -> sets $WEDGE to a single 0-180 degree half-wedge member
 # (only meaningful for the panda family)
 wedgeparams () {
     case "$1" in
-	panda)  W="panda(20,20,0,180,1,5,15,1)";;
-	epanda) W="epanda(20,20,0,180,1,5,5,15,15,1,0)";;
-	bpanda) W="bpanda(20,20,0,180,1,10,10,30,30,1,0)";;
+	panda)  WEDGE="panda(20,20,0,180,1,5,15,1)";;
+	epanda) WEDGE="epanda(20,20,0,180,1,5,5,15,15,1,0)";;
+	bpanda) WEDGE="bpanda(20,20,0,180,1,10,10,30,30,1,0)";;
     esac
 }
 
@@ -156,7 +139,7 @@ gencomposite () {
     } > "$file"
 }
 
-# genwedge FILE -> writes a single-member composite wrapping $W
+# genwedge FILE -> writes a single-member composite wrapping $WEDGE
 genwedge () {
     file=$1
     {
@@ -164,7 +147,7 @@ genwedge () {
 	echo "global color=green select=1 edit=1 move=1 delete=1 include=1 source=1"
 	echo "image"
 	echo "# composite(20,20,0) || composite=1"
-	echo "$W"
+	echo "$WEDGE"
     } > "$file"
 }
 
@@ -319,8 +302,9 @@ doshape panda
 doshape epanda
 doshape bpanda
 
-xpaset -p DS9Test quit
+StopDS9
 
+__xpa_tally   # failed xpaset/xpaget calls are failures too (iolib.sh)
 if [ $fail = "0" ]; then
     echo "PASSED"
 else
