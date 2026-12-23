@@ -2,9 +2,12 @@
 # Compressed non-FITS files: regions, Prism (FITS tables and VOT/TSV/RDB
 # imports), catalogs, plot data, contour files and contour levels. Each
 # compressed load is compared with loading the same file uncompressed.
-# gzip is decoded inside ds9 and must work everywhere; bzip2, .Z, xz and
-# zstd are decoded by the matching program, so a format is skipped when
-# its compressor is not installed here.
+# gzip, bzip2, zstd and lz4 are decoded inside ds9 (fitsy decompress) and
+# must work everywhere; .Z and xz are decoded by the matching program.
+# Files are made here with whatever compressors are installed, and a format
+# is skipped when its compressor is not; the zstd and lz4 fixtures are
+# committed (decompress/, from decompress/make_fixtures.py) so those two
+# always run.
 # Driven over XPA; needs ds9 and the xpa tools on PATH. Run from Tests/.
 # usage: decompress.sh
 # Exits non-zero if any check fails. Work files go to a temp dir.
@@ -125,6 +128,58 @@ $X -p $D regions deleteall
 has "truncated .gz region errors" "$(XPA_EXPECT_FAIL=1 $X -p $D regions file $F/trunc.reg.gz 2>&1)" "Unable to load compressed region file"
 tc 'set errorInfo {}' > /dev/null
 eq "truncated .gz loads nothing" "$($G $D regions -format ds9 | grep -c circle)" "0"
+$X -p $D regions deleteall
+
+echo "== in-process decoders"
+# committed fixtures: no zstd or lz4 program needed to make them
+cp $T/decompress/r.reg.zst $T/decompress/r.reg.lz4 $F
+eq "region .zst (fixture)" "$(reg $F/r.reg.zst)" "$plain"
+eq "region .lz4 (fixture)" "$(reg $F/r.reg.lz4)" "$plain"
+# several members back to back (cat a.gz b.gz, pigz -i, bgzip): all of
+# them, not just the first, which is what [zlib gunzip] gave
+n=$(wc -l < $F/r.reg | tr -d ' ')
+head -n $((n/2)) $F/r.reg > $F/r1; tail -n +$((n/2+1)) $F/r.reg > $F/r2
+{ gzip -c $F/r1; gzip -c $F/r2; } > $F/multi.reg.gz
+eq "multi-member .gz region" "$(reg $F/multi.reg.gz)" "$plain"
+if has_zip bz2; then
+    { bzip2 -c $F/r1; bzip2 -c $F/r2; } > $F/multi.reg.bz2
+    eq "multi-member .bz2 region" "$(reg $F/multi.reg.bz2)" "$plain"
+fi
+# no program on the PATH: hide them from ds9's own lookup
+tc 'rename auto_execok _auto_execok_real; proc auto_execok {n} {if {$n in {gzip bzip2 zstd lz4}} {return {}}; _auto_execok_real $n}' > /dev/null
+eq "no programs: .gz" "$(reg $F/r.reg.gz)" "$plain"
+if has_zip bz2; then
+    eq "no programs: .bz2" "$(reg $F/r.reg.bz2)" "$plain"
+fi
+eq "no programs: .zst" "$(reg $F/r.reg.zst)" "$plain"
+eq "no programs: .lz4" "$(reg $F/r.reg.lz4)" "$plain"
+tc 'rename auto_execok {}; rename _auto_execok_real auto_execok' > /dev/null
+# truncated: an error, never a partial load
+tr_ok() {
+    $X -p $D regions deleteall
+    has "truncated .$1 region errors" "$(XPA_EXPECT_FAIL=1 $X -p $D regions file $2 2>&1)" "Unable to load compressed region file"
+    tc 'set errorInfo {}' > /dev/null
+    eq "truncated .$1 loads nothing" "$($G $D regions -format ds9 | grep -c circle)" "0"
+}
+head -c $(( $(wc -c < $F/r.reg.zst) - 1 )) $F/r.reg.zst > $F/trunc.reg.zst
+head -c $(( $(wc -c < $F/r.reg.lz4) - 1 )) $F/r.reg.lz4 > $F/trunc.reg.lz4
+tr_ok zst $F/trunc.reg.zst
+tr_ok lz4 $F/trunc.reg.lz4
+if has_zip bz2; then
+    bzip2 -c $F/r.reg | head -c 200 > $F/trunc.reg.bz2
+    tr_ok bz2 $F/trunc.reg.bz2
+fi
+# the file is opened by Tcl, so a non-ASCII name works on every platform
+NA=$'n\xc3\xa4me'   # a-umlaut, as UTF-8
+mkdir -p "$F/$NA"
+cp $F/r.reg.zst "$F/$NA/r.reg.zst"
+$X -p $D regions deleteall
+tc "MarkerLoadFrames {$F/$NA/r.reg.zst} \$current(frame) ds9 wcs fk5" > /dev/null
+eq "region .zst, non-ASCII path" "$($G $D regions -format ds9 -system wcs -sky fk5)" "$plain"
+# straight to the command: plain bytes pass through, errors say what
+eq "fitsy decompress, plain file" "$(tc "string length [fitsy decompress $F/r.reg]")" "$(wc -c < $F/r.reg | tr -d ' ')"
+has "fitsy decompress, truncated" "$(XPA_EXPECT_FAIL=1 tc "fitsy decompress $F/trunc.reg.zst")" "zstd: truncated data"
+tc 'set errorInfo {}' > /dev/null
 $X -p $D regions deleteall
 
 echo "== prism, FITS table"
