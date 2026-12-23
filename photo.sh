@@ -593,6 +593,9 @@ xpaset -p $T fits photo/avmw_tan.fits
 xpaset -p $T tile yes
 AVMWNone "tile, 2 frames"
 xpaset -p $T tile no
+xpaset -p $T fade
+AVMWNone "fade, 2 frames"
+xpaset -p $T single
 xpaset -p $T frame delete
 xpaset -p $T frame clear
 AVMWNone "empty frame"
