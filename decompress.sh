@@ -2,11 +2,11 @@
 # Compressed non-FITS files: regions, Prism (FITS tables and VOT/TSV/RDB
 # imports), catalogs, plot data, contour files and contour levels. Each
 # compressed load is compared with loading the same file uncompressed.
-# gzip, bzip2, zstd and lz4 are decoded inside ds9 (fitsy decompress) and
-# must work everywhere; .Z and xz are decoded by the matching program.
-# Files are made here with whatever compressors are installed, and a format
-# is skipped when its compressor is not; the zstd and lz4 fixtures are
-# committed (decompress/, from decompress/make_fixtures.py) so those two
+# gzip, bzip2, zstd, lz4 and .Z are decoded inside ds9 (fitsy/decompress.C)
+# and must work everywhere; only xz is decoded by its program. Files are
+# made here with whatever compressors are installed, and a format is
+# skipped when its compressor is not; the zstd, lz4 and .Z fixtures are
+# committed (decompress/, from decompress/make_fixtures.py) so those
 # always run.
 # Driven over XPA; needs ds9 and the xpa tools on PATH. Run from Tests/.
 # usage: decompress.sh
@@ -133,8 +133,10 @@ $X -p $D regions deleteall
 echo "== in-process decoders"
 # committed fixtures: no zstd or lz4 program needed to make them
 cp $T/decompress/r.reg.zst $T/decompress/r.reg.lz4 $F
+cp $T/decompress/r.reg.Z $F/fixture.reg.Z
 eq "region .zst (fixture)" "$(reg $F/r.reg.zst)" "$plain"
 eq "region .lz4 (fixture)" "$(reg $F/r.reg.lz4)" "$plain"
+eq "region .Z (fixture)" "$(reg $F/fixture.reg.Z)" "$plain"
 # several members back to back (cat a.gz b.gz, pigz -i, bgzip): all of
 # them, not just the first, which is what [zlib gunzip] gave
 n=$(wc -l < $F/r.reg | tr -d ' ')
@@ -146,15 +148,18 @@ if has_zip bz2; then
     eq "multi-member .bz2 region" "$(reg $F/multi.reg.bz2)" "$plain"
 fi
 # no program on the PATH: hide them from ds9's own lookup
-tc 'rename auto_execok _auto_execok_real; proc auto_execok {n} {if {$n in {gzip bzip2 zstd lz4}} {return {}}; _auto_execok_real $n}' > /dev/null
+tc 'rename auto_execok _auto_execok_real; proc auto_execok {n} {if {$n in {gzip bzip2 zstd lz4 uncompress compress}} {return {}}; _auto_execok_real $n}' > /dev/null
 eq "no programs: .gz" "$(reg $F/r.reg.gz)" "$plain"
 if has_zip bz2; then
     eq "no programs: .bz2" "$(reg $F/r.reg.bz2)" "$plain"
 fi
 eq "no programs: .zst" "$(reg $F/r.reg.zst)" "$plain"
 eq "no programs: .lz4" "$(reg $F/r.reg.lz4)" "$plain"
+eq "no programs: .Z" "$(reg $F/fixture.reg.Z)" "$plain"
 tc 'rename auto_execok {}; rename _auto_execok_real auto_execok' > /dev/null
-# truncated: an error, never a partial load
+# truncated: an error, never a partial load. Not .Z: it has no end marker
+# or checksum, so a cut at a code boundary is undetectable (uncompress
+# can't tell either); a .Z image still fails, on the short data.
 tr_ok() {
     $X -p $D regions deleteall
     has "truncated .$1 region errors" "$(XPA_EXPECT_FAIL=1 $X -p $D regions file $2 2>&1)" "Unable to load compressed region file"
@@ -288,9 +293,9 @@ echo "== images"
 # FITS images load through allocgz, which decodes in-process
 # (fitsy/decompress.C, TODO_decompress.md step 3)
 cp $T/mecube/short.fits $F/short.fits      # empty primary + 3 image HDUs
-cp $T/decompress/short.fits.zst $T/decompress/short.fits.lz4 $T/decompress/short.fits.xz $F
+cp $T/decompress/short.fits.zst $T/decompress/short.fits.lz4 $T/decompress/short.fits.xz $T/decompress/short.fits.Z $F
 gzip -c $F/short.fits > $F/short.fits.gz
-IMGS="gz zst lz4"
+IMGS="gz zst lz4 Z"
 if has_zip bz2; then
     bzip2 -c $F/short.fits > $F/short.fits.bz2
     IMGS="$IMGS bz2"
@@ -326,7 +331,9 @@ for s in $IMGS; do
     head -c $((sz/2)) $F/short.fits.$s > $F/half.fits.$s
     head -c 60 $F/short.fits.$s > $F/head.fits.$s
     $X -p $D frame clear
-    has "truncated .$s image errors" "$(XPA_EXPECT_FAIL=1 $X -p $D fits "$F/half.fits.$s[3]" 2>&1)" "truncated data"
+    # .Z can't say "truncated" (see above): the FITS reader refuses it
+    why="truncated data"; [ $s = Z ] && why="Unable to load"
+    has "truncated .$s image errors" "$(XPA_EXPECT_FAIL=1 $X -p $D fits "$F/half.fits.$s[3]" 2>&1)" "$why"
     has "header-only .$s image errors" "$(XPA_EXPECT_FAIL=1 $X -p $D fits $F/head.fits.$s 2>&1)" "Unable to load"
     tc 'set errorInfo {}' > /dev/null
     eq "truncated .$s loads nothing" "$($G $D fits size)" "0 0"
@@ -357,6 +364,30 @@ else
     eq "mosaic .gz" "$(mos $F/amp.fits.gz mgz)" "$plain"
 fi
 $X -p $D frame clear
+
+echo "== url"
+# a download is decoded by its bytes too, whatever its MIME type says
+# (url.tcl used to pipe bz2-fits to bunzip2 and x-cfits to uncompress)
+if command -v python3 > /dev/null 2>&1; then
+    W=$F/www
+    mkdir -p $W
+    cp $F/short.fits $W
+    for s in $IMGS; do cp $F/short.fits.$s $W; done
+    PORT=$((20000 + RANDOM % 20000))
+    python3 $T/decompress/httpserve.py $W $PORT > $O/httpserve.log 2>&1 &
+    HTTPPID=$!
+    for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:$PORT/short.fits && break; sleep 0.1; done
+    urlsnap() { $X -p $D frame clear; $X -p $D url "http://127.0.0.1:$PORT/$1"; snap $2; }
+    plain=$(urlsnap short.fits uplain)
+    ne "url plain image loads" "$plain" "$blank"
+    for s in $IMGS; do
+        eq "url .$s image" "$(urlsnap short.fits.$s u$s)" "$plain"
+    done
+    { kill $HTTPPID && wait $HTTPPID; } 2> /dev/null   # quietly
+    $X -p $D frame clear
+else
+    echo "SKIPPED url checks (no python3)"
+fi
 
 # exit with a prism still holding a temp file
 if has_zip bz2; then
