@@ -1,9 +1,10 @@
 #!/bin/bash
-# photo.sh [slow] [command|stdin|export|xpa|xpastdin|xpastdout|avm]
+# photo.sh [slow] [command|stdin|export|xpa|xpastdin|xpastdout|avm|avmwrite]
 #
 # Photo formats (gif, tiff, jpeg, png) into plain, rgb and 3d frames, by
-# every route, plus AVM (WCS from Astronomy Visualization Metadata). Each
-# case passes or fails (iolib.sh).
+# every route, plus AVM (WCS from Astronomy Visualization Metadata): read
+# (avm), and written by saveimage (avmwrite). Each case passes or fails
+# (iolib.sh).
 #
 # Content (ioprobe.tcl): every load of the same rose.<format> must hold
 # the same pixels, whatever the route and whether the frame is plain or
@@ -196,6 +197,88 @@ AVMLoad () {
     xpaset -p DS9Test frame delete all
     xpaset -p DS9Test frame new $4
     xpaset -p DS9Test $2 $3
+}
+
+# AVM write (saveimage): photo/avmwrite.tcl, photo/avmwrite.py,
+# fixtures from photo/mkavmwrite.py. PY: a python with astropy, Pillow
+# and pyavm for the cross-check (else SKIPPED).
+AVMW_TOL=0.01
+AVMW_FMTS="png jpeg gif tiff"
+
+# avmw_tcl <tcl>: run it in ds9, print its result
+avmw_tcl () {
+    rm -f $W/q
+    echo "set f [open $W/q w]; puts \$f [$1]; close \$f" | xpaset $T tcl
+    tr -d '\r' < $W/q 2>/dev/null
+}
+
+# AVMWView <label> [sky]: save the current view in every format; each
+# saved file, loaded into a frame of its own, must put the view's sky (in
+# <sky>, the image's own system; default icrs) at the same place, and
+# decode exactly as it does saved without AVM
+AVMWView () {
+    local f rr files=
+    echo ".. $1"
+    avmw_tcl "AVMWRef $W/ref ${2:-icrs}" > /dev/null
+    for f in $AVMW_FMTS; do
+	rm -f $W/v.$f $W/v0.$f
+	xpaset -p $T saveimage $f $W/v.$f
+	files="$files $W/v.$f"
+    done
+    avmw_tcl AVMWOff > /dev/null
+    for f in $AVMW_FMTS; do xpaset -p $T saveimage $f $W/v0.$f; done
+    avmw_tcl AVMWOn > /dev/null
+    for f in $AVMW_FMTS; do
+	if [ "$(avmw_tcl "AVMWHasXMP $W/v.$f")" != 1 ]; then
+	    bad "$1 $f: no AVM in the saved file"
+	    continue
+	fi
+	xpaset -p $T frame new
+	xpaset -p $T $f $W/v.$f
+	rr=$(avmw_tcl "AVMWCheck $W/ref $AVMW_TOL")
+	xpaset -p $T frame delete
+	case "$rr" in
+	    ok*) ok "$1 $f (${rr#ok } points)" ;;
+	    *) bad "$1 $f: $rr" ;;
+	esac
+	check "$1 $f same pixels as without AVM" \
+	    "$(avmw_tcl "AVMWSamePixels $W/v.$f $W/v0.$f")" 1
+    done
+    AVMWPy "$1" $files
+}
+
+# AVMWNone <label>: the current view saves with no AVM in any format
+AVMWNone () {
+    local f
+    echo ".. $1"
+    for f in $AVMW_FMTS; do
+	rm -f $W/n.$f
+	xpaset -p $T saveimage $f $W/n.$f
+	check "$1 $f: no AVM" "$(avmw_tcl "AVMWHasXMP $W/n.$f")" 0
+    done
+}
+
+# AVMWPy <label> <files>: pyavm reads the same WCS
+AVMWPy () {
+    local label=$1 out line
+    shift
+    out=$(${PY:-python3} photo/avmwrite.py $W/ref $AVMW_TOL "$@" 2>&1)
+    if [ $? = 3 ]; then
+	echo "  SKIPPED pyavm cross-check: $out"
+	return
+    fi
+    echo "$out" | while read -r line; do
+	case "$line" in
+	    ok*) echo "pass" ;;
+	    *) echo "fail $line" ;;
+	esac
+    done > $W/py
+    while read -r line; do
+	case "$line" in
+	    pass) ok "$label pyavm" ;;
+	    *) bad "$label pyavm: ${line#fail }" ;;
+	esac
+    done < $W/py
 }
 
 # slow down?
@@ -467,6 +550,62 @@ else
     echo "PASSED"
 fi
 rm -f avm.failed
+fi
+
+# AVM write: saveimage png/jpeg/gif/tiff carries the view's WCS
+if [ "$1" = "avmwrite" -o  -z "$1" ]; then
+phase_begin "AVM write"
+
+StartDS9
+echo "source photo/avmwrite.tcl" | xpaset $T tcl
+xpaset -p $T width 640
+xpaset -p $T height 480
+
+xpaset -p $T fits photo/avmw_tan.fits
+xpaset -p $T zoom to fit
+AVMWView "icrs tan"
+xpaset -p $T zoom to 2
+xpaset -p $T rotate 30
+xpaset -p $T orient x
+xpaset -p $T pan to 80 60 image
+AVMWView "zoom 2 rotate 30 orient x panned"
+xpaset -p $T orient none
+xpaset -p $T rotate 0
+xpaset -p $T zoom to fit
+xpaset -p $T colorbar position left
+AVMWView "colorbar left"
+xpaset -p $T colorbar position top
+xpaset -p $T view graph horizontal yes
+AVMWView "colorbar top, graph"
+xpaset -p $T view graph horizontal no
+xpaset -p $T colorbar position right
+
+for s in fk4:fk4 ecl:ecliptic gal:galactic; do
+    xpaset -p $T fits photo/avmw_${s%:*}.fits
+    xpaset -p $T zoom to fit
+    AVMWView "${s%:*}" ${s#*:}
+done
+
+xpaset -p $T fits photo/avmw_sip.fits
+AVMWNone "sip"
+xpaset -p $T frame new
+xpaset -p $T fits photo/avmw_tan.fits
+xpaset -p $T tile yes
+AVMWNone "tile, 2 frames"
+xpaset -p $T tile no
+xpaset -p $T fade
+AVMWNone "fade, 2 frames"
+xpaset -p $T single
+xpaset -p $T frame delete
+xpaset -p $T frame clear
+AVMWNone "empty frame"
+xpaset -p $T frame delete
+xpaset -p $T frame new 3d
+xpaset -p $T fits data/3d.fits
+AVMWNone "3d frame"
+
+StopDS9
+phase_end
 fi
 
 rm -f foo.*
