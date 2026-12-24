@@ -61,7 +61,7 @@ XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 #    resampler splits output rows across the threads preference)
 #
 # The numeric checks need python with numpy, astropy, healpy and
-# reproject. Set HPXPY to that python; the default is the "hpxtest"
+# reproject. Set PY to that python; the default is the "hpxtest"
 # conda env. If it isn't there, they are skipped.
 
 echo
@@ -71,7 +71,7 @@ wmap=fits/wmap_ring.fits
 partial=fits/healpix_partial.fits
 moc=fits/ChandraMOC10_nograting.fits
 fixtures=fits/hpxproj
-HPXPY=${HPXPY:-$HOME/miniforge/envs/hpxtest/bin/python}
+PY=${PY:-$HOME/miniforge/envs/hpxtest/bin/python}
 tmp=`mktemp -d`
 
 # $tmp is handed to ds9 as well as used here (the readback files behind
@@ -759,24 +759,24 @@ xpaset -p DS9Test threads $nthreads
 xpaset -p DS9Test frame delete all
 StopDS9
 
-if [ -x "${HPXPY}" ] && "${HPXPY}" -c 'import numpy, astropy, healpy, reproject' 2>/dev/null; then
+if [ -x "${PY}" ] && "${PY}" -c 'import numpy, astropy, healpy, reproject' 2>/dev/null; then
     echo " compare with reproject_from_healpix"
-    "${HPXPY}" hpxproj/compare.py ${wmap} galactic ${tmp}/wmap_*.fits || fail=1
-    "${HPXPY}" hpxproj/compare.py ${partial} header ${tmp}/partial_AIT.fits || fail=1
-    "${HPXPY}" hpxproj/compare.py ${moc} header ${tmp}/moc_MOL.fits \
+    "${PY}" hpxproj/compare.py ${wmap} galactic ${tmp}/wmap_*.fits || fail=1
+    "${PY}" hpxproj/compare.py ${partial} header ${tmp}/partial_AIT.fits || fail=1
+    "${PY}" hpxproj/compare.py ${moc} header ${tmp}/moc_MOL.fits \
 	${tmp}/moc_TANpole.fits ${tmp}/moc_ARCcap.fits ${tmp}/moc_ARCzoom.fits || fail=1
     for f in ${fixtures}/ring64_gal ${fixtures}/ring64_equ \
 	     ${fixtures}/ring64_ecl ${fixtures}/ring64_unk ${fixtures}/nested64_gal
     do
 	b=`basename $f`
-	"${HPXPY}" hpxproj/compare.py ${f}.fits header \
+	"${PY}" hpxproj/compare.py ${f}.fits header \
 	    ${tmp}/fix_${b}_AIT.fits ${tmp}/fix_${b}_MOL.fits || fail=1
     done
     echo " projection boundary"
-    "${HPXPY}" hpxproj/boundary.py ${tmp}/wmap_AIT.fits ${tmp}/wmap_MOL.fits ${tmp}/wmap_CAR.fits ${tmp}/wmap_SFL.fits ${tmp}/wmap_PAR.fits ${tmp}/wmap_CEA.fits ${tmp}/moc_MOL.fits \
+    "${PY}" hpxproj/boundary.py ${tmp}/wmap_AIT.fits ${tmp}/wmap_MOL.fits ${tmp}/wmap_CAR.fits ${tmp}/wmap_SFL.fits ${tmp}/wmap_PAR.fits ${tmp}/wmap_CEA.fits ${tmp}/moc_MOL.fits \
 	${tmp}/fix_*.fits || fail=1
 else
-    echo " numeric checks SKIPPED: no python with numpy/astropy/healpy/reproject at ${HPXPY}"
+    echo " numeric checks SKIPPED: no python with numpy/astropy/healpy/reproject at ${PY}"
 fi
 
 rm -rf ${tmp}
