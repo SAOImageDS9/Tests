@@ -284,6 +284,80 @@ done
 $X -p $D contour clear
 eq "no temp dirs left" "$(newtmp)" "0"
 
+echo "== images"
+# FITS images load through allocgz, which decodes in-process
+# (fitsy/decompress.C, TODO_decompress.md step 3)
+cp $T/mecube/short.fits $F/short.fits      # empty primary + 3 image HDUs
+cp $T/decompress/short.fits.zst $T/decompress/short.fits.lz4 $T/decompress/short.fits.xz $F
+gzip -c $F/short.fits > $F/short.fits.gz
+IMGS="gz zst lz4"
+if has_zip bz2; then
+    bzip2 -c $F/short.fits > $F/short.fits.bz2
+    IMGS="$IMGS bz2"
+fi
+imgsnap() { $X -p $D frame clear; $X -p $D fits "$1"; snap $2; }
+$X -p $D frame clear
+blank=$(snap blank)
+plain=$(imgsnap "$F/short.fits[2]" plain2)
+ne "plain image [2] loads" "$plain" "$blank"
+for s in $IMGS; do
+    eq "image .$s[2]" "$(imgsnap "$F/short.fits.$s[2]" i2$s)" "$plain"
+done
+plain1=$(imgsnap $F/short.fits plain1)
+for s in $IMGS; do
+    eq "image .$s, first HDU" "$(imgsnap $F/short.fits.$s i1$s)" "$plain1"
+done
+for s in $IMGS; do
+    $X -p $D frame clear
+    $X -p $D mecube $F/short.fits.$s
+    eq "mecube .$s has 3 slices" "$($G $D fits depth)" "3"
+done
+# a plain file through allocgz: how Windows loads every image
+$X -p $D frame clear
+tc "\$current(frame) load fits {} {$F/short.fits[2]} allocgz {$F/short.fits[2]} {}" > /dev/null
+eq "plain image via allocgz" "$(snap pa)" "$plain"
+# the bytes decide, not the name
+gzip -c $F/short.fits > $F/gzipped.fits.bz2
+eq "gzip image named .bz2" "$(imgsnap "$F/gzipped.fits.bz2[2]" gzbz)" "$plain"
+# truncated: an error that says so, never a partial image. [3] has to
+# read past the cut at half; the 60-byte cut lands in the first header.
+for s in $IMGS; do
+    sz=$(wc -c < $F/short.fits.$s | tr -d ' ')
+    head -c $((sz/2)) $F/short.fits.$s > $F/half.fits.$s
+    head -c 60 $F/short.fits.$s > $F/head.fits.$s
+    $X -p $D frame clear
+    has "truncated .$s image errors" "$(XPA_EXPECT_FAIL=1 $X -p $D fits "$F/half.fits.$s[3]" 2>&1)" "truncated data"
+    has "header-only .$s image errors" "$(XPA_EXPECT_FAIL=1 $X -p $D fits $F/head.fits.$s 2>&1)" "Unable to load"
+    tc 'set errorInfo {}' > /dev/null
+    eq "truncated .$s loads nothing" "$($G $D fits size)" "0 0"
+done
+has "xz image says why" "$(XPA_EXPECT_FAIL=1 $X -p $D fits $F/short.fits.xz 2>&1)" "no decoder for xz"
+tc 'set errorInfo {}' > /dev/null
+# -TAB WCS reopens the file for its table (fits2OpenExt in tksao), by
+# the stream's type
+cp $T/wcs2/ngc4579_test_LL1_cube.fits $F/tab.fits
+pan() { $X -p $D frame clear; $X -p $D fits $1; $G $D pan wcs fk5 degrees; }
+plain=$(pan $F/tab.fits)
+ne "plain -TAB image has WCS" "$plain" ""
+gzip -c $F/tab.fits > $F/tab.fits.gz
+eq "-TAB WCS from .gz" "$(pan $F/tab.fits.gz)" "$plain"
+if has_zip bz2; then
+    bzip2 -c $F/tab.fits > $F/tab.fits.bz2
+    eq "-TAB WCS from .bz2" "$(pan $F/tab.fits.bz2)" "$plain"
+fi
+# a mosaic: every HDU through the one stream
+mos() { $X -p $D frame clear; $X -p $D mosaicimage iraf $1; snap $2; }
+plain=$(mos $T/mosaic/ds9_2amp.fits mplain)
+ne "plain mosaic loads" "$plain" "$blank"
+if has_zip bz2; then
+    bzip2 -c $T/mosaic/ds9_2amp.fits > $F/amp.fits.bz2
+    eq "mosaic .bz2" "$(mos $F/amp.fits.bz2 mbz2)" "$plain"
+else
+    gzip -c $T/mosaic/ds9_2amp.fits > $F/amp.fits.gz
+    eq "mosaic .gz" "$(mos $F/amp.fits.gz mgz)" "$plain"
+fi
+$X -p $D frame clear
+
 # exit with a prism still holding a temp file
 if has_zip bz2; then
     $X -p $D prism $F/table.fits.bz2
@@ -292,6 +366,26 @@ if has_zip bz2; then
 else
     quit
 fi
+
+# stdin (ds9 - or -fits -): the decoder peeks at the first bytes, never
+# seeks, so a pipe works. Its own ds9, since stdin is read at startup.
+echo "== stdin"
+D2=DS9Stdin
+xpaset -p $D2 exit 2>/dev/null
+(ds9 -title $D2 -prefs auto recovery no -fits '-[2]' < $F/short.fits.zst > $O/ds9stdin.log 2>&1 &)
+for i in $(seq 1 600); do xpaaccess $D2 2>/dev/null | grep -q yes && break; sleep 0.1; done
+# XPA answers before the command-line load is done
+for i in $(seq 1 100); do [ "$(xpaget $D2 fits size 2>/dev/null)" != "0 0" ] && break; sleep 0.1; done
+eq "image .zst from stdin" "$($G $D2 fits size)" "256 256"
+# against the plain file in the same ds9, whose display state differs
+# from the main one's by now
+$X -p $D2 saveimage png $O/stdin.png
+$X -p $D2 frame clear
+$X -p $D2 fits "$F/short.fits[2]"
+$X -p $D2 saveimage png $O/stdinplain.png
+eq "image .zst from stdin matches" "$(shasum -a 256 $O/stdin.png | cut -c1-16)" "$(shasum -a 256 $O/stdinplain.png | cut -c1-16)"
+xpaset -p $D2 exit 2>/dev/null
+for i in $(seq 1 300); do xpaaccess $D2 2>/dev/null | grep -q yes || break; sleep 0.1; done
 
 xpa_tally
 rm -rf $O
