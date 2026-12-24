@@ -405,9 +405,28 @@ tv '.msk.masks.mark1.menu invoke [.msk.masks.mark1.menu index {Logical AND}]' \
 check "table: Block Pixel menu sets the mark" "logicaland 1" \
     "`xg $X mask mark 1`"
 
+dqload logicaland 4
+xs -p $X mask 1 mark logicaland 2147483648
+xs -p $X backup $tmp/dq.bck
+xs -p $X frame delete all
+xs -p $X restore $tmp/dq.bck
+check "backup: bits restored" "logicaland 2147483648" "`xg $X mask mark 1`"
+check "backup: render restored" "$top" "`snap dqrestored`"
+stop
+
+start -fits $tmp/dq.fits -mask color green -mask mark logicaland 4 \
+    -mask load $tmp/dq.fits
+check "command line logicaland" "logicaland 4" "`xg $X mask mark 1`"
+stop
+
 # awthemes' combobox <Map> handler needs ::ttk::theme::<theme>; ds9's
 # own ops/opsdark themes once lacked it, so posting any combobox list
-# (as multicolor's Blend) raised a background error (a modal dialog)
+# (as multicolor's Blend) raised a background error (a modal dialog).
+# Its own ds9: switching themes changes how frames render (on Windows the
+# frame background follows the theme, and switching back to the original
+# theme does not restore it), so no render check may follow it.
+start
+xs -p $X mask open
 cat > $tmp/post.tcl <<EOF
 set ::postr {}
 interp bgerror {} [list apply {{msg opts} {lappend ::postr \$msg}}]
@@ -425,19 +444,6 @@ ttk::style theme use default
 EOF
 echo "source $tmp/post.tcl" | xs $X tcl
 check "combobox lists open under ops themes" "" "`tv 'set ::postr'`"
-
-dqload logicaland 4
-xs -p $X mask 1 mark logicaland 2147483648
-xs -p $X backup $tmp/dq.bck
-xs -p $X frame delete all
-xs -p $X restore $tmp/dq.bck
-check "backup: bits restored" "logicaland 2147483648" "`xg $X mask mark 1`"
-check "backup: render restored" "$top" "`snap dqrestored`"
-stop
-
-start -fits $tmp/dq.fits -mask color green -mask mark logicaland 4 \
-    -mask load $tmp/dq.fits
-check "command line logicaland" "logicaland 4" "`xg $X mask mark 1`"
 stop
 
 echo ""
