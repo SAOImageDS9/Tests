@@ -384,9 +384,13 @@ if [ -n "$PY" ]; then
     PORT=$((20000 + RANDOM % 20000))
     (cd $W && exec $PY httpserve.py . $PORT > $O/httpserve.log 2>&1) &
     HTTPPID=$!
+    # probe with the same python, not curl: on Windows the curl on PATH
+    # may be Git for Windows' native one, which fails (exit 23) writing
+    # to Cygwin's /dev/null, so the server looked as if it never answered
     up=
     for i in $(seq 1 300); do
-        curl -s -o /dev/null http://127.0.0.1:$PORT/short.fits && { up=1; break; }
+        $PY -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2).read()' \
+            http://127.0.0.1:$PORT/short.fits > /dev/null 2>&1 && { up=1; break; }
         sleep 0.1
     done
     if [ -n "$up" ]; then
