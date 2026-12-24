@@ -156,4 +156,5 @@ if [ $failed = 0 ]; then
     echo "PASSED"
 else
     echo "FAILED"
+    exit 1
 fi

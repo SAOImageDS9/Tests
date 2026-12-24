@@ -47,6 +47,8 @@ photo.sh
 tiff.sh
 asdf.sh
 xisf.sh
+autoload.sh
+rubin.sh
 "
 # left out, as before: fits64.sh, shm.sh
 
