@@ -368,25 +368,42 @@ $X -p $D frame clear
 echo "== url"
 # a download is decoded by its bytes too, whatever its MIME type says
 # (url.tcl used to pipe bz2-fits to bunzip2 and x-cfits to uncompress)
-if command -v python3 > /dev/null 2>&1; then
+# Windows: python3 may be the Microsoft Store placeholder, which is on PATH
+# but runs nothing, and a Cygwin python may not take a C:/ path; so pick
+# the first python that really runs, give it only relative paths, and
+# skip (with the server's log) if it never answers
+PY=
+for p in python3 python py; do
+    command -v $p > /dev/null 2>&1 && $p -c 'import http.server' > /dev/null 2>&1 && { PY=$p; break; }
+done
+if [ -n "$PY" ]; then
     W=$F/www
     mkdir -p $W
-    cp $F/short.fits $W
+    cp $F/short.fits $T/decompress/httpserve.py $W
     for s in $IMGS; do cp $F/short.fits.$s $W; done
     PORT=$((20000 + RANDOM % 20000))
-    python3 $T/decompress/httpserve.py $W $PORT > $O/httpserve.log 2>&1 &
+    (cd $W && exec $PY httpserve.py . $PORT > $O/httpserve.log 2>&1) &
     HTTPPID=$!
-    for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:$PORT/short.fits && break; sleep 0.1; done
-    urlsnap() { $X -p $D frame clear; $X -p $D url "http://127.0.0.1:$PORT/$1"; snap $2; }
-    plain=$(urlsnap short.fits uplain)
-    ne "url plain image loads" "$plain" "$blank"
-    for s in $IMGS; do
-        eq "url .$s image" "$(urlsnap short.fits.$s u$s)" "$plain"
+    up=
+    for i in $(seq 1 300); do
+        curl -s -o /dev/null http://127.0.0.1:$PORT/short.fits && { up=1; break; }
+        sleep 0.1
     done
+    if [ -n "$up" ]; then
+        urlsnap() { $X -p $D frame clear; $X -p $D url "http://127.0.0.1:$PORT/$1"; snap $2; }
+        plain=$(urlsnap short.fits uplain)
+        ne "url plain image loads" "$plain" "$blank"
+        for s in $IMGS; do
+            eq "url .$s image" "$(urlsnap short.fits.$s u$s)" "$plain"
+        done
+        $X -p $D frame clear
+    else
+        echo "SKIPPED url checks ($PY's web server never answered on port $PORT)"
+        sed 's/^/       /' $O/httpserve.log
+    fi
     { kill $HTTPPID && wait $HTTPPID; } 2> /dev/null   # quietly
-    $X -p $D frame clear
 else
-    echo "SKIPPED url checks (no python3)"
+    echo "SKIPPED url checks (no working python)"
 fi
 
 # exit with a prism still holding a temp file

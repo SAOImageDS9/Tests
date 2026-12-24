@@ -3,7 +3,7 @@
 Serves a directory on 127.0.0.1 with the MIME types that make ds9's
 LoadURLFitsHTTP (url.tcl) take its bzip2 and compress branches, which used
 to pipe the download through bunzip2/uncompress, plus octet-stream for
-zstd/lz4. usage: python3 httpserve.py <dir> <port>
+zstd/lz4. usage: python3 httpserve.py <dir> <port>  (decompress.sh runs it as "." from a copy in <dir>)
 """
 import http.server, sys, os
 types = {'.bz2': 'image/bz2-fits', '.Z': 'image/x-cfits', '.gz': 'image/x-gfits',
