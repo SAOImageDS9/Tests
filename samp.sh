@@ -8,7 +8,13 @@ XPA_STRICT=1   # every xpaset/xpaget must succeed (iolib.sh)
 # $DS9_SRC, else the directory above Tests/, else above the ds9 on PATH.
 # Find it once here, so a missing tree is one clear error, not one per section.
 cd "$(dirname "$0")" || exit 2
-ds9src=$(SAMP_FINDSRC_ONLY=1 tclsh samp.tcl) || exit 2
+# samp.tcl needs Tcl 9.0 or later. A ds9 build installs only tclsh9.0 in
+# bin/, so prefer that over a plain tclsh, which may be an older system one.
+if [ -z "$TCLSH" ]; then
+    TCLSH=tclsh
+    command -v tclsh9.0 > /dev/null 2>&1 && TCLSH=tclsh9.0
+fi
+ds9src=$(SAMP_FINDSRC_ONLY=1 $TCLSH samp.tcl) || exit 2
 echo "SAMP client from $ds9src/ds9"
 
 # iolib's StartDS9: refuses a stray DS9Test, waits until ds9 is ready,
@@ -44,7 +50,7 @@ testit () {
     case `uname -s` in
 	CYGWIN*) HOME="$(cygpath "$USERPROFILE")"; export HOME ;;
     esac
-    tclsh samp.tcl $debug block $msg < samp/${1}.samp
+    $TCLSH samp.tcl $debug block $msg < samp/${1}.samp
     )
     rr=$?
     # replies other than samp.ok (samp.tcl, exit 123), one line each

@@ -30,7 +30,7 @@ PATH="$PWD/bin:$PWD/bin/SAOImageDS9:$PATH"  # native Windows build under Cygwin
 | `gzip`, `bzip2`, `compress`, `xz`, `zstd` | `decompress.sh` | that format is left out |
 | `openssl` | the HiPS https suites (`hipsstress`, `hipsexit`) | those suites are SKIPPED |
 | `sha256sum` or `shasum`, `c++` | `contourstyle.sh`, `ghs.sh` | some checks are skipped |
-| `tclsh` (9.0 or later) | `samp.sh`: runs `samp.tcl`, the SAMP client side | the suite fails |
+| `tclsh9.0` or `tclsh` (Tcl 9.0 or later) | `samp.sh`: runs `samp.tcl`, the SAMP client side. A ds9 build puts `tclsh9.0` in `bin/`, which `samp.sh` prefers; set `TCLSH` to use another | the suite stops with an error |
 
 ### The ds9 source tree: `DS9_SRC`
 

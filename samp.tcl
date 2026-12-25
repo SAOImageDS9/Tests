@@ -7,7 +7,13 @@
 #   1. $DS9_SRC
 #   2. the directory above this script (Tests/ checked out inside ds9)
 #   3. the directory above the ds9 found on PATH (a build's bin/ds9)
-# Kept to Tcl 8.5: samp.sh runs whatever tclsh is on PATH.
+# Needs Tcl 9.0 or later, like the ds9 code it loads. samp.sh runs
+# $TCLSH, else tclsh9.0 (what a ds9 build puts in bin/), else tclsh.
+if {[catch {package require Tcl 9.0-}]} {
+    puts stderr "samp.tcl: needs Tcl 9.0 or later, but [info nameofexecutable] is Tcl [info patchlevel].\nPut the ds9 build's bin/ (which has tclsh9.0) on PATH, or set TCLSH."
+    exit 2
+}
+
 proc SAMPFindSrc {} {
     global env
     set tried {}
