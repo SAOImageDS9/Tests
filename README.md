@@ -30,6 +30,29 @@ PATH="$PWD/bin:$PWD/bin/SAOImageDS9:$PATH"  # native Windows build under Cygwin
 | `gzip`, `bzip2`, `compress`, `xz`, `zstd` | `decompress.sh` | that format is left out |
 | `openssl` | the HiPS https suites (`hipsstress`, `hipsexit`) | those suites are SKIPPED |
 | `sha256sum` or `shasum`, `c++` | `contourstyle.sh`, `ghs.sh` | some checks are skipped |
+| `tclsh` (8.5 or later) | `samp.sh`: runs `samp.tcl`, the SAMP client side | the suite fails |
+
+### The ds9 source tree: `DS9_SRC`
+
+`samp.sh` drives ds9 through `samp.tcl`, which uses ds9's own SAMP client
+code (`ds9/library/sampclient.tcl` and `ds9/parsers/`) loaded from the
+ds9 *source* tree. `samp.tcl` looks for that tree in this order and uses
+the first one it finds:
+
+1. `$DS9_SRC`
+2. the directory above `Tests/` (the usual setup, with `Tests/` checked
+   out inside the ds9 tree)
+3. the directory above the `ds9` found on `PATH`, following symlinks
+   (works for a build's `bin/ds9`)
+
+If none of these works, `samp.sh` stops with an error that lists the
+places it tried. Set `DS9_SRC` when `Tests/` is checked out somewhere
+else and the `ds9` on `PATH` is not inside a source tree, for example an
+installed binary:
+
+```sh
+export DS9_SRC=$HOME/DS9/SAOImageDS9
+```
 
 ### Python: `PY`
 
