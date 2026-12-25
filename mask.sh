@@ -70,7 +70,7 @@ if command -v cygpath > /dev/null 2>&1; then
 fi
 
 # dq.fits -- the bit-flag fixture described above
-python3 - "$tmp/dq.fits" <<'EOF'
+"${PY:-python3}" - "$tmp/dq.fits" <<'EOF'
 import struct, sys
 n = 64
 cards = ['SIMPLE  =                    T', 'BITPIX  =                   32',
