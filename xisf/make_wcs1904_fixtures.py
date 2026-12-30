@@ -41,7 +41,9 @@ Two sets, under wcs1904/:
              TAN LONPOLE 150, ZEA LONPOLE 240, CAR theta0 20 (PV1_2) and AIT
              phi0 30 (PV1_1), those two with CRVAL2 moved to -50, since a
              non-default native reference at the pole has no valid celestial
-             pole. The WCS then no longer describes the sky those pixels
+             pole. AIT also gets LATPOLE -30: its two valid poles are at
+             +-27.80 and the original LATPOLE 0 does not choose between them.
+             The WCS then no longer describes the sky those pixels
              show; what is checked is that the XISF solution and the FITS twin
              agree with each other.
 
@@ -125,7 +127,11 @@ VARIANTS = [("TAN", "lonpole150", {"LONPOLE": 150.0}),
             # with CRVAL2 -90 there is no valid celestial pole (wcslib:
             # |lat0| <= 60)
             ("CAR", "theta20", {"PV1_2": 20.0, "CRVAL2": -50.0}),
-            ("AIT", "phi30", {"PV1_1": 30.0, "CRVAL2": -50.0})]
+            # phi0 30 gives two valid celestial poles, at latitude +-27.80,
+            # and LATPOLE 0 is equally close to both, so readers that follow
+            # the standard differ (WCSLIB -27.80, AST 9.7 +27.80): pick one
+            ("AIT", "phi30", {"PV1_1": 30.0, "CRVAL2": -50.0,
+                              "LATPOLE": -30.0})]
 
 
 def solution_props(h, code):

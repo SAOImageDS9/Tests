@@ -37,4 +37,4 @@ wcs1904/keywords/1904-66_ZPN.xisf	load	-32	1904-66 ZPN: original WCS keywords, m
 wcs1904/solution/1904-66_TAN_lonpole150.xisf	load	-32	1904-66 TAN with {'LONPOLE': 150.0}: a non-default pole or native reference, so ignoring the solution's CelestialPole/ReferenceNativeCoordinates shows
 wcs1904/solution/1904-66_ZEA_lonpole240.xisf	load	-32	1904-66 ZEA with {'LONPOLE': 240.0}: a non-default pole or native reference, so ignoring the solution's CelestialPole/ReferenceNativeCoordinates shows
 wcs1904/solution/1904-66_CAR_theta20.xisf	load	-32	1904-66 CAR with {'PV1_2': 20.0, 'CRVAL2': -50.0}: a non-default pole or native reference, so ignoring the solution's CelestialPole/ReferenceNativeCoordinates shows
-wcs1904/solution/1904-66_AIT_phi30.xisf	load	-32	1904-66 AIT with {'PV1_1': 30.0, 'CRVAL2': -50.0}: a non-default pole or native reference, so ignoring the solution's CelestialPole/ReferenceNativeCoordinates shows
+wcs1904/solution/1904-66_AIT_phi30.xisf	load	-32	1904-66 AIT with {'PV1_1': 30.0, 'CRVAL2': -50.0, 'LATPOLE': -30.0}: a non-default pole or native reference, so ignoring the solution's CelestialPole/ReferenceNativeCoordinates shows
