@@ -230,7 +230,6 @@ xpaset -p DS9Test frame delete
 
 # backup and restore: the frame is rebuilt from the XISF file itself
 bdir=`mktemp -d ./_xisfbackup.XXXXXX`
-bdirs="$bdirs $bdir"
 xpaset -p DS9Test frame delete all
 xpaset -p DS9Test frame new
 xpaset -p DS9Test xisf $where/wcs/layer1_tan_northup.xisf
@@ -244,7 +243,11 @@ check "backup and restore keep pixels and WCS" "$before" \
     "`xpaget DS9Test fits size` `xpaget DS9Test crosshair wcs icrs degrees`"
 check "the restored frame is the XISF file" "layer1_tan_northup.xisf" \
     "`xpaget DS9Test file | xargs basename`"
+# Delete the frame before its backup dir: a loaded XISF frame keeps its
+# file open, and Windows will not delete an open file ("Device or
+# resource busy"). ds9 closes it as soon as the frame goes.
 xpaset -p DS9Test frame delete all
+rm -rf $bdir
 
 # RGB frames: an RGB image fills the red, green and blue channels in one
 # load; anything else goes to the current channel, as for FITS.
@@ -282,25 +285,16 @@ check "a gray image goes to the current channel only" \
 # and the RGB frame survives backup and restore, still in three channels
 rgbload $where/storage/rgb_uint16_planar.xisf
 bdir=`mktemp -d ./_xisfbackup.XXXXXX`
-bdirs="$bdirs $bdir"
 xpaset -p DS9Test backup "`towin "$PWD/$bdir"`/x.bck"
 xpaset -p DS9Test frame delete all
 xpaset -p DS9Test restore "`towin "$PWD/$bdir"`/x.bck"
 check "RGB frame backup and restore" "rgb 64169 1365 55977 " \
     "`probe_tcl '$current(frame) get type'` `rgbvalues`"
 xpaset -p DS9Test frame delete all
+rm -rf $bdir
 
 rm -f $tmp
 xpaset -p DS9Test quit
-# The backup dirs go only once ds9 is gone: on Windows it still holds the
-# restored .xisf open after "frame delete all", and an open file cannot be
-# deleted ("Device or resource busy").
-i=1
-while [ "$i" -le 10 -a "`xpaaccess DS9Test`" = yes ]; do
-    sleep 1
-    i=`expr $i + 1`
-done
-rm -rf $bdirs
 echo "$cpassed passed, $cfailed failed"
 if [ "$cfailed" = "0" ]; then echo "PASSED"; else echo "FAILED"; bad "phase FAILED (details above)"; fi
 fi
