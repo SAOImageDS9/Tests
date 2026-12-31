@@ -16,6 +16,15 @@
 
 echo "** xisf.sh **"
 
+# ds9 here may be a native Windows build: an absolute path handed to it
+# must be Windows-style (C:/...), not the POSIX path this shell uses, or
+# backup/restore fail with "couldn't change working directory to
+# /home/...". Same helper as backup.sh; identity on unix.
+if command -v cygpath >/dev/null 2>&1; then
+    towin () { cygpath -m "$1"; }
+else
+    towin () { printf '%s\n' "$1"; }
+fi
 
 StartDS9 () {
     if [ `xpaaccess DS9Test` = no ]; then
@@ -221,20 +230,20 @@ xpaset -p DS9Test frame delete
 
 # backup and restore: the frame is rebuilt from the XISF file itself
 bdir=`mktemp -d ./_xisfbackup.XXXXXX`
+bdirs="$bdirs $bdir"
 xpaset -p DS9Test frame delete all
 xpaset -p DS9Test frame new
 xpaset -p DS9Test xisf $where/wcs/layer1_tan_northup.xisf
 xpaset -p DS9Test crosshair 32 24 image
 before="`xpaget DS9Test fits size` `xpaget DS9Test crosshair wcs icrs degrees`"
-xpaset -p DS9Test backup `pwd`/$bdir/x.bck
+xpaset -p DS9Test backup "`towin "$PWD/$bdir"`/x.bck"
 xpaset -p DS9Test frame delete all
-xpaset -p DS9Test restore `pwd`/$bdir/x.bck
+xpaset -p DS9Test restore "`towin "$PWD/$bdir"`/x.bck"
 xpaset -p DS9Test crosshair 32 24 image
 check "backup and restore keep pixels and WCS" "$before" \
     "`xpaget DS9Test fits size` `xpaget DS9Test crosshair wcs icrs degrees`"
 check "the restored frame is the XISF file" "layer1_tan_northup.xisf" \
     "`xpaget DS9Test file | xargs basename`"
-rm -rf $bdir
 xpaset -p DS9Test frame delete all
 
 # RGB frames: an RGB image fills the red, green and blue channels in one
@@ -273,16 +282,25 @@ check "a gray image goes to the current channel only" \
 # and the RGB frame survives backup and restore, still in three channels
 rgbload $where/storage/rgb_uint16_planar.xisf
 bdir=`mktemp -d ./_xisfbackup.XXXXXX`
-xpaset -p DS9Test backup `pwd`/$bdir/x.bck
+bdirs="$bdirs $bdir"
+xpaset -p DS9Test backup "`towin "$PWD/$bdir"`/x.bck"
 xpaset -p DS9Test frame delete all
-xpaset -p DS9Test restore `pwd`/$bdir/x.bck
+xpaset -p DS9Test restore "`towin "$PWD/$bdir"`/x.bck"
 check "RGB frame backup and restore" "rgb 64169 1365 55977 " \
     "`probe_tcl '$current(frame) get type'` `rgbvalues`"
-rm -rf $bdir
 xpaset -p DS9Test frame delete all
 
 rm -f $tmp
 xpaset -p DS9Test quit
+# The backup dirs go only once ds9 is gone: on Windows it still holds the
+# restored .xisf open after "frame delete all", and an open file cannot be
+# deleted ("Device or resource busy").
+i=1
+while [ "$i" -le 10 -a "`xpaaccess DS9Test`" = yes ]; do
+    sleep 1
+    i=`expr $i + 1`
+done
+rm -rf $bdirs
 echo "$cpassed passed, $cfailed failed"
 if [ "$cfailed" = "0" ]; then echo "PASSED"; else echo "FAILED"; bad "phase FAILED (details above)"; fi
 fi
