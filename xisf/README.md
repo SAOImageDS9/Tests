@@ -91,7 +91,10 @@ south celestial pole far off the image and LONPOLE/LATPOLE explicit. 39 fixtures
   catch a reader that ignores those two properties; a mutant that drops them passed.
   Each variant sets one to a non-default value, in the solution and the twin alike.
   The θ₀ and φ₀ variants also move CRVAL2 to −50, because a non-default native
-  reference at the pole has no valid celestial pole (wcslib refuses it). The mutants
+  reference at the pole has no valid celestial pole (wcslib refuses it). The φ₀
+  variant also sets LATPOLE to −30: φ₀ = 30° gives two valid celestial poles, at
+  ±27.80°, and LATPOLE 0 is equally close to both, so WCSLIB and AST picked opposite
+  ones. The mutants
   are now off by 15°–112°.
 - **`keywords/`, 28 files**: the 27 projections of WCS Paper II plus NCP, the legacy
   AIPS one. These carry the original WCS keywords as FITSKeywords, mirrored top down.
