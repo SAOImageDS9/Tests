@@ -1,20 +1,20 @@
 #!/usr/bin/env python
-"""Phases 2-3 check: every way a TIFF reaches ds9 picks the right reader.
+"""Check that every way a TIFF reaches ds9 picks the right reader: the
+native one for every file it can load, the photo path for the rest.
 
 A native load is recognised by its header, which carries the comment
 `Read from TIFF at full depth', and by its BITPIX; a photo load has
 neither (BITPIX 8, values 0-255). Drives a live ds9 over XPA:
 
-- XPA by file name: auto (default), native, photo; auto on 8-bit gray,
-  on colour, and on a file only the photo path reads; native falling back
-  to photo; slice; mask (native, and refused for a photo-only file)
-- XPA by data (`cat f | xpaset ds9 tiff'), auto and photo
+- XPA by file name: 8/16-bit gray, float, RGB, a stack, and a palette
+  file that falls back to photo; slice (native, and photo); mask (native,
+  and refused for a photo-only file)
+- XPA by data (`cat f | xpaset ds9 tiff')
 - the SAMP path (ProcessTIFFCmd with a downloaded file and a name)
-- the preference pds9(tiff,mode)
 - recent files (a native load is recorded as type tiff and reopens
   natively) and backup/restore of a native load
-- the command line, by relaunching ds9: -tiff, -tiff native/photo,
-  -tiff - (stdin), and -mask -tiff native
+- the command line, by relaunching ds9: -tiff, -tiff - (stdin), and
+  -mask -tiff
 
     ~/miniforge/envs/ds9asdf/bin/python check_entry.py [xpa bin dir]
 """
@@ -30,6 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.abspath(os.path.join(HERE, '..', '..'))
 XPA = sys.argv[1] if len(sys.argv) > 1 else os.path.join(TOP, 'bin')
 DS9 = os.path.join(TOP, 'bin', 'SAOImageDS9.app', 'Contents', 'MacOS', 'ds9')
+if not os.path.exists(DS9):
+    DS9 = os.path.join(TOP, 'bin', 'ds9')
 TITLE = 'DS9TiffEntry'
 TMP = tempfile.mkdtemp(prefix='tiffentry')
 
@@ -156,25 +158,21 @@ def run(p):
 
     # XPA by file name
     xpaset('tiff', U2)
-    check('xpa auto, uint16', True, -16, 65535)
-    xpaset('tiff', 'photo', U2)
-    check('xpa photo, uint16', False, 8, 255)
-    xpaset('tiff', 'native', U2)
-    check('xpa native, uint16', True, -16, 65535)
+    check('xpa uint16', True, -16, 65535)
     xpaset('tiff', F4)
-    check('xpa auto, float32', True, -32)
+    check('xpa float32', True, -32)
     xpaset('tiff', U1)
-    check('xpa auto, uint8 gray -> photo', False, 8)
-    xpaset('tiff', 'native', U1)
-    check('xpa native, uint8 gray', True, 8)
+    check('xpa uint8 gray', True, 8)
     xpaset('tiff', 'new', RGB16)
-    check('xpa auto, RGB uint16 -> native luminance', True, -16)
+    check('xpa RGB uint16 -> native luminance', True, -16)
     xpaset('tiff', RGB8)
-    check('xpa auto, RGB uint8 -> photo', False, 8)
+    check('xpa RGB uint8 -> native luminance', True, 8)
+    xpaset('tiff', PAL)
+    check('xpa palette -> falls back to photo', False, 8)
     xpaset('tiff', STACK)
     depth = tcl('puts $_out [$current(frame) get fits depth 2]').strip()
     native, _ = state()
-    note(native and depth == '3', 'xpa auto, uint16 stack -> 3-plane cube',
+    note(native and depth == '3', 'xpa uint16 stack -> 3-plane cube',
          f'native={int(native)} depth={depth}')
 
     # RGB frame: R, G, B into the three channels, natively
@@ -188,12 +186,12 @@ def run(p):
               '$current(frame) rgb channel red')
     lines = out.split('\n')
     note(len([ln for ln in lines if ln.endswith('1 37 23')]) == 3,
-         'xpa auto, RGB uint16 into an RGB frame: 3 native channels',
+         'xpa RGB uint16 into an RGB frame: 3 native channels',
          '; '.join(ln for ln in lines if ln))
     xpaset('frame', 'delete')
 
-    # slice mode: the next slice of the current cube, natively or as a
-    # photo; `fits header' shows the current slice, so step to slice 2
+    # slice mode: the next slice of the current cube, natively or, for a
+    # file only the photo path reads, as a photo; `fits header' shows the current slice, so step to slice 2
     xpaset('frame', 'new')
     xpaset('tiff', U2)
     xpaset('tiff', 'slice', os.path.join(HERE, 'dtype',
@@ -205,35 +203,21 @@ def run(p):
          'xpa slice, uint16 -> native second slice',
          f'native={int(native)} depth={depth} BITPIX={bitpix}')
     xpaset('frame', 'new')
-    xpaset('tiff', 'photo', U2)
-    xpaset('tiff', 'slice', 'photo', U2)
+    xpaset('tiff', PAL)
+    xpaset('tiff', 'slice', PAL)
     depth = tcl('puts $_out [$current(frame) get fits depth 2]').strip()
     xpaset('cube', '2')
     native, bitpix = state()
     note(not native and depth == '2' and bitpix == 8,
-         'xpa slice photo -> photo second slice',
+         'xpa slice, palette -> photo second slice',
          f'native={int(native)} depth={depth} BITPIX={bitpix}')
-
-    xpaset('tiff', 'native', PAL)
-    check('xpa native, palette -> falls back to photo', False, 8)
-
-    # preference
-    tcl('set pds9(tiff,mode) photo')
-    xpaset('tiff', U2)
-    check('pref photo, uint16', False, 8, 255)
-    xpaset('tiff', 'auto', U2)
-    check('pref photo, explicit auto overrides', True, -16, 65535)
-    tcl('set pds9(tiff,mode) native')
-    xpaset('tiff', U1)
-    check('pref native, uint8 gray', True, 8)
-    tcl('set pds9(tiff,mode) auto')
 
     # mask
     xpaset('fits', FITS)
-    xpaset('tiff', 'mask', 'native', U1)
+    xpaset('tiff', 'mask', U1)
     n = tcl('puts $_out [$current(frame) get mask count]').strip()
-    note(n == '1', 'xpa mask native', f'mask count {n}')
-    r = xpaset('tiff', 'mask', RGB8)
+    note(n == '1', 'xpa mask', f'mask count {n}')
+    r = xpaset('tiff', 'mask', PAL)
     note(b'mask needs the full-depth reader' in r.stdout + r.stderr,
          'xpa mask on a photo-only file is refused',
          (r.stdout + r.stderr).decode().strip()[:80])
@@ -241,9 +225,9 @@ def run(p):
     # XPA data on the channel
     data = open(U2, 'rb').read()
     xpaset('tiff', data=data)
-    check('xpa data, auto', True, -16, 65535)
-    xpaset('tiff', 'photo', data=data)
-    check('xpa data, photo', False, 8, 255)
+    check('xpa data', True, -16, 65535)
+    xpaset('tiff', data=open(PAL, 'rb').read())
+    check('xpa data, palette -> photo', False, 8)
     left = [f for f in os.listdir(tempfile.gettempdir())
             if f.startswith('ds9tiff')] + \
         [f for f in os.listdir('/tmp') if f.startswith('ds9tiff')]
@@ -253,7 +237,7 @@ def run(p):
     samp = os.path.join(TMP, 'download.tif')
     shutil.copy(U2, samp)
     tcl(f'set v {{samp-name.tif}}\nset i 0\nProcessTIFFCmd v i {{}} {{{samp}}}')
-    check('samp path, auto', True, -16, 65535)
+    check('samp path', True, -16, 65535)
     name = xpaget('file').strip()
     note(name.endswith('samp-name.tif'), 'samp shows the given name', name)
 
@@ -264,7 +248,7 @@ def run(p):
     note(first.startswith('tiff ') and U2 in first,
          'recent records a native load as tiff', first[:100])
     # something else in between (not U2 again: RecentAdd keeps one entry
-    # per file name, so a photo load of U2 would replace the tiff entry)
+    # per file name)
     xpaset('fits', FITS)
     tcl(f'RecentRead\nforeach r $irecent(list) {{\n'
         f'  if {{[lindex $r 0] == {{tiff}}}} {{RecentOpen $r; break}}\n}}')
@@ -283,9 +267,9 @@ def run(p):
 
     # command line
     for args, want, bp, val, name in [
-        (['-tiff', U2], True, -16, 65535, 'cmdline -tiff (auto)'),
-        (['-tiff', 'native', U1], True, 8, None, 'cmdline -tiff native'),
-        (['-tiff', 'photo', U2], False, 8, 255, 'cmdline -tiff photo'),
+        (['-tiff', U2], True, -16, 65535, 'cmdline -tiff'),
+        (['-tiff', U1], True, 8, None, 'cmdline -tiff uint8'),
+        (['-tiff', PAL], False, 8, None, 'cmdline -tiff palette -> photo'),
     ]:
         p = start(*args)
         check(name, want, bp, val)
@@ -294,9 +278,9 @@ def run(p):
         p = start('-tiff', '-', stdin=f)
         check('cmdline -tiff - (stdin)', True, -16, 65535)
         stop(p)
-    p = start(FITS, '-mask', '-tiff', 'native', U1)
+    p = start(FITS, '-mask', '-tiff', U1)
     n = tcl('puts $_out [$current(frame) get mask count]').strip()
-    note(n == '1', 'cmdline -mask -tiff native', f'mask count {n}')
+    note(n == '1', 'cmdline -mask -tiff', f'mask count {n}')
     stop(p)
 
     fails = 0

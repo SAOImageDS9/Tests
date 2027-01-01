@@ -21,8 +21,8 @@ StartDS9 () {
     xpaset -p DS9Test scale mode minmax
 }
 
-# Native full-depth TIFF (TODO_TIFF16.md). Every tiff/**/*.tif is loaded
-# with `tiff native' and probed; the probe has to match a baseline that
+# Native full-depth TIFF. Every tiff/**/*.tif is loaded with `tiff' and
+# probed; the probe has to match a baseline that
 # was recorded from the fixture's FITS twin, not from a TIFF load, so a
 # reader bug cannot make its own baseline. See tiff/README.md for what the
 # twins encode, and tiff/check_*.py for the deeper, pixel-for-pixel checks
@@ -39,7 +39,7 @@ StartDS9 () {
 #              non-RGB frame shows as luminance; <name>.fits loaded as an
 #              rgbcube for the RGB frame). A fixture with no twin is one
 #              the native reader refuses, so it falls back to the photo
-#              path, and its baseline is a `tiff photo' load.
+#              path, and its baseline is a plain `tiff' load.
 #
 # No argument runs command, xpa and rgb.
 
@@ -149,7 +149,7 @@ phase_begin "Command Line File"
 sl=; [ "$slow" = "1" ] && sl="-sleep 1"
 for f in $files
 do
-    cmdline_check "${f#$where/}" $f.sav -$what native $f -sleep .1 $sl
+    cmdline_check "${f#$where/}" $f.sav -$what $f -sleep .1 $sl
 done
 phase_end
 fi
@@ -171,7 +171,7 @@ do
     elif [ -f $twin ]; then
 	xpaset -p DS9Test fits $twin
     else
-	xpaset -p DS9Test $what photo $f 2>/dev/null
+	xpaset -p DS9Test $what $f 2>/dev/null
     fi
     probe > ${f}.sav 2>&1
     xpaset -p DS9Test frame delete
@@ -201,7 +201,7 @@ for f in $files
 do
     echo " ${f#$where/}"
     xpaset -p DS9Test frame new
-    xpaset -p DS9Test $what native $f 2>/dev/null
+    xpaset -p DS9Test $what $f 2>/dev/null
     if [ $slow = "1" ]; then
 	sleep 1
     fi
@@ -232,7 +232,7 @@ for f in $rgbfiles
 do
     echo " ${f#$where/}"
     xpaset -p DS9Test frame new rgb
-    xpaset -p DS9Test $what native $f
+    xpaset -p DS9Test $what $f
     if [ $slow = "1" ]; then
 	sleep 1
     fi
