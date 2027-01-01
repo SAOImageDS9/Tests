@@ -3252,14 +3252,15 @@ testit "-frame new"
 testit "-tiff photo/rose.tiff"
 testit "-tiff -slice photo/rose.tiff -noslice"
 testit "-frame delete"
-# full depth (TODO_TIFF16.md; tiff.sh is the full suite)
+# full depth (tiff.sh is the full suite); a palette TIFF falls back
+# to the photo path
 testit "-frame new"
 testit "-tiff tiff/dtype/gray_u2_deflate.tif"
-testit "-tiff native tiff/dtype/gray_u1_none.tif"
-testit "-tiff photo tiff/dtype/gray_u2_deflate.tif"
-testit "-tiff auto tiff/rgb/rgb_u2_contig_strip.tif"
+testit "-tiff tiff/dtype/gray_u1_none.tif"
+testit "-tiff tiff/rgb/rgb_u2_contig_strip.tif"
+testit "-tiff tiff/unsupported/palette_u1.tif"
 testit "-tiff tiff/pages/stack3_u2_deflate.tif"
-testit "-mask -tiff native tiff/dtype/gray_u1_none.tif -nomask"
+testit "-mask -tiff tiff/dtype/gray_u1_none.tif -nomask"
 testit "-frame delete"
 
 doit

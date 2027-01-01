@@ -10,9 +10,9 @@ set {} tiff slice photo/rose.tiff
 set {} frame delete
 
 set {} frame new
-set {} tiff native tiff/dtype/gray_u2_deflate.tif
+set {} tiff tiff/dtype/gray_u2_deflate.tif
 get fits bitpix
-set {} tiff photo tiff/dtype/gray_u2_deflate.tif
+set {} tiff tiff/unsupported/palette_u1.tif
 get fits bitpix
 set file:tiff/dtype/gray_u2_deflate.tif tiff
 get fits bitpix
