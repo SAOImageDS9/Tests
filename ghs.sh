@@ -5,7 +5,9 @@
 # backup/restore, contours, RGB and 3D frames, the GHS Parameters dialog,
 # and the scale function and LP/SP/HP handles on the Scale dialog graph.
 # Needs ds9 and the xpa tools on PATH, and a C++ compiler for the curve
-# checks (skipped if ../tksao/frame/ghs.h or c++ is missing).
+# checks (skipped if tksao/frame/ghs.h or c++ is missing). ghs.h comes from
+# the ds9 source tree: $DS9_SRC, else the directory above Tests/, else above
+# the ds9 on PATH (as for samp.sh).
 # usage: ghs.sh
 # Exits non-zero if any check fails. Work files go to a temp dir.
 
@@ -128,8 +130,16 @@ echo
 echo "*** ghs.sh ***"
 
 echo "== curve (ghs.h)"
-if [[ -f ../tksao/frame/ghs.h ]] && command -v c++ > /dev/null; then
-    if c++ -std=c++11 -O2 -I../tksao/frame ghs/ghscurve.C -o $O/ghscurve 2> $O/cc.log; then
+# the ds9 source tree holding tksao/frame/ghs.h, searched as samp.tcl does
+ghsinc=
+ds9bin=$(command -v ds9)
+for src in "$DS9_SRC" "$(dirname "$0")/.." \
+	${ds9bin:+"$(dirname "$(readlink -f "$ds9bin" 2>/dev/null || echo "$ds9bin")")/.."}; do
+    [[ -n "$src" && -f "$src/tksao/frame/ghs.h" ]] && { ghsinc=$src/tksao/frame; break; }
+done
+if [[ -n "$ghsinc" ]] && command -v c++ > /dev/null; then
+    echo "ghs.h from $ghsinc"
+    if c++ -std=c++11 -O2 -I"$ghsinc" ghs/ghscurve.C -o $O/ghscurve 2> $O/cc.log; then
 	$O/ghscurve > $O/curve.out
 	cat $O/curve.out | grep -v ' failed$'
 	pass=$((pass+$(grep -c '^PASSED' $O/curve.out)))
@@ -138,7 +148,7 @@ if [[ -f ../tksao/frame/ghs.h ]] && command -v c++ > /dev/null; then
 	bad "ghscurve.C compiles" "$(head -3 $O/cc.log)"
     fi
 else
-    echo "SKIPPED (no ../tksao/frame/ghs.h or c++)"
+    echo "SKIPPED (no tksao/frame/ghs.h under \$DS9_SRC, .. or the ds9 on PATH, or no c++)"
 fi
 
 echo "== XPA set/get"

@@ -54,6 +54,10 @@ installed binary:
 export DS9_SRC=$HOME/DS9/SAOImageDS9
 ```
 
+`ghs.sh` searches the same three places for `tksao/frame/ghs.h`, which it
+compiles into a standalone check of the GHS curve. If none of them has
+it, only those curve checks are skipped.
+
 ### Python: `PY`
 
 Set `PY` to a python executable (usually a conda/venv interpreter) that
